@@ -1,8 +1,8 @@
 import { useState, useCallback } from 'react';
 import { ref, remove } from 'firebase/database';
 import { useNavigate } from 'react-router-dom';
-import { db } from '../firebase';
-import { clearSession } from '../components/core/ReconnectBanner';
+import { db } from '@/firebase';
+import { clearSession } from '@/components/core/ReconnectBanner';
 
 export function useGameLeave(roomId: string, userNickname: string) {
   const navigate = useNavigate();

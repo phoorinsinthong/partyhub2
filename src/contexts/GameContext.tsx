@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { ref, onValue, off, DatabaseReference } from 'firebase/database';
-import { db } from '../firebase';
+import { db } from '@/firebase';
 
 export interface Player {
   name: string;

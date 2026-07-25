@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { useHaptics } from '../../hooks/useHaptics';
+import { useHaptics } from '@/hooks';
 
 interface OtpInputProps {
   length?: number;

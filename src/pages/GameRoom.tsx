@@ -8,7 +8,7 @@ import { usePresence, usePlayerCleanup, useHostPromotedToast } from '@/hooks';
 import { GameGuide } from '@/components/features';
 import { Scoreboard } from '@/components/features';
 import { ConnectionIndicator } from '@/components/core';
-import { saveSession, clearSession } from '../components/core/ReconnectBanner';
+import { saveSession, clearSession } from '@/components/core/ReconnectBanner';
 import { GAME_NAMES, GAME_ICONS } from '@/utils/gameData';
 import { fireConfetti } from '@/utils/confetti';
 import { GAME_COMPONENTS } from '@/utils/gameRegistry';

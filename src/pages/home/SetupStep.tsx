@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
-import AvatarPicker from '../../components/ui/AvatarPicker';
+import AvatarPicker from '@/components/ui/AvatarPicker';
 
 interface SetupStepProps {
   nickname: string;

@@ -12,7 +12,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { recordWin } from '@/components/features';
 import { NeonCard } from '@/components/ui';
 import { GiantButton } from '@/components/ui';
-import { SwipeableHand } from '../../components/ui/SwipeableHand';
+import { SwipeableHand } from '@/components/ui/SwipeableHand';
 
 const PokDeng: React.FC = () => {
   const { roomId, roomData, userNickname, isHost } = useGame();

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ref, update } from 'firebase/database';
 import { db } from '@/firebase';
 import { RotateCcw, Zap, Heart, ChevronRight, LogOut } from 'lucide-react';
-import { recordPersonalGame } from '../../components/features/PersonalStats';
+import { recordPersonalGame } from '@/components/features';
 import { useGameLeave } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
 import { useGameUpdate } from '@/hooks';

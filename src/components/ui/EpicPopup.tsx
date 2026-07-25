@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useHaptics } from '../../hooks/useHaptics';
+import { useHaptics } from '@/hooks';
 
 interface EpicPopupProps {
   isOpen: boolean;

@@ -6,9 +6,8 @@ import { db, auth, authReady } from '@/firebase';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 
-import ThemeToggle from '../../components/ui/ThemeToggle';
-import SoundToggle from '../../components/ui/SoundToggle';
-import ReconnectBanner, { saveSession } from '../../components/core/ReconnectBanner';
+import { ThemeToggle, SoundToggle } from '@/components/ui';
+import ReconnectBanner, { saveSession } from '@/components/core/ReconnectBanner';
 import { loadAvatar, generateRandomSeed, getRandomGradient, saveAvatar } from '@/utils/avatars';
 import { rateLimitCreateRoom, rateLimitJoinRoom } from '@/utils/rateLimit';
 import { useGame } from '@/contexts/GameContext';

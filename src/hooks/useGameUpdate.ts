@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { ref, update } from 'firebase/database';
-import { db } from '../firebase';
+import { db } from '@/firebase';
 import { useTranslation } from 'react-i18next';
 
 export const useGameUpdate = (roomId: string | null) => {

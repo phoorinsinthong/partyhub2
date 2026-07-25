@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ref, onValue, update, get } from 'firebase/database';
-import { db } from '../firebase';
-import { RoomData, GameState } from '../types/game';
+import { db } from '@/firebase';
+import { RoomData, GameState } from '@/types/game';
 
 export function useGameState<T extends GameState>(roomId: string | undefined) {
   const [roomData, setRoomData] = useState<RoomData | null>(null);

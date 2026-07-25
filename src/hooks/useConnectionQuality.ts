@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { ref, onValue } from 'firebase/database';
-import { db } from '../firebase';
+import { db } from '@/firebase';
 
 export function useConnectionQuality() {
   const [quality, setQuality] = useState<'good' | 'slow' | 'disconnected'>('good');

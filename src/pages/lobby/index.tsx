@@ -6,11 +6,11 @@ import { db } from '@/firebase';
 import { motion } from 'framer-motion';
 import { usePresence, usePlayerCleanup, useHostPromotedToast } from '@/hooks';
 import { Scoreboard } from '@/components/features';
-import PersonalStats from '../../components/features/PersonalStats';
+import PersonalStats from '@/components/features/PersonalStats';
 import { ConnectionIndicator } from '@/components/core';
-import { saveSession, clearSession } from '../../components/core/ReconnectBanner';
+import { saveSession, clearSession } from '@/components/core/ReconnectBanner';
 import { EpicPopup } from '@/components/ui';
-import SmartTutorialOverlay, { TutorialStep } from '../../components/features/SmartTutorialOverlay';
+import SmartTutorialOverlay, { TutorialStep } from '@/components/features/SmartTutorialOverlay';
 import { useGame } from '@/contexts/GameContext';
 import { useHaptics } from '@/hooks';
 

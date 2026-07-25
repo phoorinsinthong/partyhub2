@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ref, onValue, onDisconnect, update, set, serverTimestamp, remove, get, OnDisconnect } from 'firebase/database';
-import { db } from '../firebase';
+import { db } from '@/firebase';
 
 const GRACE_PERIOD_MS = 600000;
 const GRACE_PERIOD_PLAYING_MS = 900000;

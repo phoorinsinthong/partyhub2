@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-import { feedback } from '../utils/feedback';
+import { feedback } from '@/utils/feedback';
 
 const TITLE_FLASH_INTERVAL = 1000;
 

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useHaptics } from '../../hooks/useHaptics';
+import { useHaptics } from '@/hooks';
 import { Eye, EyeOff } from 'lucide-react';
 
 interface HoldToRevealCardProps {
