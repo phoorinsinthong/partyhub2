@@ -54,14 +54,20 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
               border: '1px solid rgba(239, 68, 68, 0.2)',
               borderRadius: '12px',
               padding: '10px 14px',
-              fontSize: '12px',
+              fontSize: '11px',
               color: '#ef4444',
               marginBottom: '20px',
               maxWidth: '360px',
               wordBreak: 'break-word',
               fontFamily: 'monospace',
+              textAlign: 'left',
             }}>
-              {this.state.error.toString()}
+              <div style={{ fontWeight: 700, marginBottom: '4px' }}>{this.state.error.name}: {this.state.error.message}</div>
+              {this.state.error.stack && (
+                <div style={{ opacity: 0.7, fontSize: '10px', whiteSpace: 'pre-wrap', maxHeight: '120px', overflow: 'auto' }}>
+                  {this.state.error.stack.split('\n').slice(1, 4).join('\n')}
+                </div>
+              )}
             </div>
           )}
           <button
