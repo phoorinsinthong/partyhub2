@@ -6,7 +6,7 @@ import { db, auth, authReady } from '@/firebase';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 
-import { ThemeToggle, SoundToggle } from '@/components/ui';
+import { SoundToggle } from '@/components/ui';
 import ReconnectBanner, { saveSession } from '@/components/core/ReconnectBanner';
 import { loadAvatar, generateRandomSeed, getRandomGradient, saveAvatar } from '@/utils/avatars';
 import { rateLimitCreateRoom, rateLimitJoinRoom } from '@/utils/rateLimit';
@@ -197,7 +197,6 @@ const Home: React.FC = () => {
 
         <div className="flex items-center gap-2">
           <SoundToggle />
-          <ThemeToggle />
           <button
             onClick={() => { vibrateLight(); setShowQR(true); }}
             className="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex-center text-slate-300 hover:text-white active:scale-95 shadow-sm transition-transform"
@@ -228,11 +227,11 @@ const Home: React.FC = () => {
                 </button>
               </div>
               <div className="p-4 bg-white rounded-2xl border-4 border-slate-800 shadow-xl">
-                <QRCodeSVG value={"https://phoorinsinthong.github.io/partyhub/"} size={180} level="M" bgColor="#ffffff" fgColor="#0f172a" />
+                <QRCodeSVG value={"https://phoorinsinthong.github.io/partyhub2/"} size={180} level="M" bgColor="#ffffff" fgColor="#0f172a" />
               </div>
               <div className="text-center">
                 <p className="text-xs text-slate-300 font-semibold mb-1">สแกนเพื่อเข้าเว็บ</p>
-                <p className="text-[10px] text-neon-blue font-mono opacity-80">{"https://phoorinsinthong.github.io/partyhub/"}</p>
+                <p className="text-[10px] text-neon-blue font-mono opacity-80">{"https://phoorinsinthong.github.io/partyhub2/"}</p>
               </div>
             </motion.div>
           </motion.div>
