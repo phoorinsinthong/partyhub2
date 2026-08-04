@@ -564,8 +564,8 @@ useEffect(() => {
 npm run dev        # Vite dev server → http://localhost:5173/partyhub/
 npm run build      # Production build → dist/
 npm run preview    # Preview production build locally
-npm run deploy     # Build + deploy to GitHub Pages
 ```
+Deploy อัตโนมัติผ่าน GitHub Actions: push ถึง `main` → CI (lint/check/test/build) แล้ว deploy ขึ้น GitHub Pages (`.github/workflows/deploy.yml`)
 
 ### GitHub Pages Setup
 

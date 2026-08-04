@@ -49,8 +49,8 @@ drinking, spyfall, target, werewolf, truthordare, quiz, drawing, wouldyourather,
 npm run dev        # Vite dev server at http://localhost:5173/partyhub/
 npm run build      # Production build to dist/
 npm run preview    # Preview production build
-npm run deploy     # Build + deploy to GitHub Pages
 ```
+Deploy: อัตโนมัติผ่าน GitHub Actions (push ถึง `main` → deploy ขึ้น GitHub Pages) — ดู `.github/workflows/deploy.yml`
 
 ## Notes
 
