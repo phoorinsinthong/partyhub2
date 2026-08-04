@@ -7,7 +7,7 @@ Party game web app for playing with friends in real-time.
 - **Frontend**: React + Vite + Tailwind CSS + Framer Motion
 - **Routing**: React Router (HashRouter), base path `/partyhub/`
 - **Backend**: Firebase Realtime Database + Anonymous Auth
-- **Deployment**: GitHub Pages at `https://phoorinsinthong.github.io/partyhub/`
+- **Deployment**: GitHub Pages at `https://phoorinsinthong.github.io/partyhub2/`
 - **PWA**: vite-plugin-pwa with service worker
 
 ## Project Structure
