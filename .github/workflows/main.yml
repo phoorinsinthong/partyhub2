@@ -29,6 +29,9 @@ jobs:
     - name: Run Smoke Check (missing React hook imports)
       run: npm run check:smoke
 
+    - name: Run Game Registry Check (Lobby ↔ gameRegistry ↔ gameData)
+      run: npm run check:games
+
     - name: Run Tests
       run: npm test --if-present
 

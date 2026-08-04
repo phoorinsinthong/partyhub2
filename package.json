@@ -8,6 +8,7 @@
     "build": "vite build && cp dist/index.html dist/404.html",
     "lint": "eslint src --quiet",
     "check:smoke": "node scripts/check-hook-imports.mjs",
+    "check:games": "node scripts/check-game-registry.mjs",
     "preview": "vite preview",
     "test": "vitest",
     "deploy": "vite build && gh-pages -d dist --dotfiles"
