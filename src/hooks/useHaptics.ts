@@ -1,44 +1,61 @@
 import { useCallback } from 'react';
 
 /**
+ * Battery Status API ใช้ตรวจ Battery Saver เพื่อประหยัดแบตบนมือถือ
+ * (API นี้ deprecated แล้วแต่ยังรองรับกว้าง — fallback เป็น false ถ้าไม่มี)
+ * เก็บ cache ไว้เพื่อไม่เรียก async ซ้ำ
+ */
+let battery: any = null;
+let batteryReady = false;
+
+function initBattery() {
+  if (batteryReady) return;
+  batteryReady = true;
+  try {
+    const nav = navigator as any;
+    if (nav && typeof nav.getBattery === 'function') {
+      nav.getBattery().then((b: any) => { battery = b; }).catch(() => { battery = null; });
+    }
+  } catch {
+    battery = null;
+  }
+}
+
+function isLowPower() {
+  return !!(battery && battery.savingMode === true);
+}
+
+// เริ่มตรวจ Battery ทันทีตอนโหลด module เพื่อให้ state พร้อมก่อน user แตะปุ่มแรก
+if (typeof navigator !== 'undefined') initBattery();
+
+/**
  * Hook สำหรับจัดการ Haptic Feedback (การสั่นของมือถือ)
  * ช่วยเพิ่ม Immersive UX ในเกม
+ * เมื่อเปิด Battery Saver จะข้ามการสั่นทั้งหมดเพื่อประหยัดแบต
  */
 export function useHaptics() {
-  // สั่นเบาๆ (Tap/Click)
-  const vibrateLight = useCallback(() => {
+  // สั่นผ่าน helper เดียว — ข้ามเมื่ออยู่ใน Battery Saver หรือไม่รองรับ
+  const buzz = useCallback((pattern: number | number[]) => {
+    if (isLowPower()) return;
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      navigator.vibrate(10);
+      navigator.vibrate(pattern);
     }
   }, []);
+
+  // สั่นเบาๆ (Tap/Click)
+  const vibrateLight = useCallback(() => { buzz(10); }, [buzz]);
 
   // สั่นระดับกลาง (Warning/Alert)
-  const vibrateMedium = useCallback(() => {
-    if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      navigator.vibrate([20, 50, 20]);
-    }
-  }, []);
+  const vibrateMedium = useCallback(() => { buzz([20, 50, 20]); }, [buzz]);
 
   // สั่นแรงตู้มต้าม! (Epic Popup / Error)
-  const vibrateHeavy = useCallback(() => {
-    if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      navigator.vibrate([50, 100, 100, 50, 150]);
-    }
-  }, []);
+  const vibrateHeavy = useCallback(() => { buzz([50, 100, 100, 50, 150]); }, [buzz]);
 
   // สั่นเหมือนหัวใจเต้น (ลุ้นระทึก)
-  const vibrateHeartbeat = useCallback(() => {
-    if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      navigator.vibrate([50, 200, 50, 600]);
-    }
-  }, []);
+  const vibrateHeartbeat = useCallback(() => { buzz([50, 200, 50, 600]); }, [buzz]);
 
   // สั่นเมื่อสำเร็จ (Success)
-  const vibrateSuccess = useCallback(() => {
-    if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      navigator.vibrate([30, 50, 30]);
-    }
-  }, []);
+  const vibrateSuccess = useCallback(() => { buzz([30, 50, 30]); }, [buzz]);
 
   return {
     vibrateLight,
