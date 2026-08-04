@@ -25,9 +25,12 @@ jobs:
       
     - name: Run Linter
       run: npm run lint
-      
+
+    - name: Run Smoke Check (missing React hook imports)
+      run: npm run check:smoke
+
     - name: Run Tests
       run: npm test --if-present
-      
+
     - name: Build Project
       run: npm run build
