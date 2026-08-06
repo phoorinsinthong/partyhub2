@@ -1,6 +1,6 @@
 import { useWerewolf } from './WerewolfContext';
 import { useGame } from '@/contexts/GameContext';
-import { handleDeathSideEffects, WOLF_ROLES } from './werewolfLogic';
+import { handleDeathSideEffects, WOLF_ROLES, checkWinCondition } from './werewolfLogic';
 
 export const useWerewolfActions = () => {
   const { roomId, userNickname } = useGame();
@@ -191,7 +191,23 @@ export const useWerewolfActions = () => {
       updates['lastElimination'] = { playerName: null, reason: 'tie' };
     }
 
-    updates['phase'] = 'standby';
+    // Build the post-kill player state so we can evaluate win conditions.
+    // (IsAlive changes for the lynched player and any dying lovers live in `updates`.)
+    const finalPlayers: Record<string, any> = {};
+    for (const [name, p] of Object.entries(wwPlayers)) {
+      finalPlayers[name] = { ...p };
+    }
+    for (const [key, value] of Object.entries(updates)) {
+      const aliveMatch = /^players\/([^/]+)\/isAlive$/.exec(key);
+      if (aliveMatch) finalPlayers[aliveMatch[1]].isAlive = value;
+    }
+
+    // If a team just satisfied a win condition, go straight to the result screen
+    // instead of returning to standby (previously the winner was never announced).
+    const winTeam = checkWinCondition(finalPlayers);
+
+    updates['phase'] = winTeam ? 'result' : 'standby';
+    updates['winnerTeam'] = winTeam || null;
     updates['timerEnd'] = null;
     Object.keys(wwPlayers).forEach(name => { updates[`players/${name}/vote`] = ''; });
     Object.keys(wwPlayers).forEach(name => {
@@ -200,7 +216,6 @@ export const useWerewolfActions = () => {
     });
 
     await safeUpdate(`rooms/${roomId}/gameData/wwData`, updates);
-    // win condition logic needs to be refactored, but this is a good start
   };
 
   const gmSkipVote = async () => {

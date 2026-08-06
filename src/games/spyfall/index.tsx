@@ -112,6 +112,40 @@ const Spyfall: React.FC = () => {
     }
   }, [gameData.players, gameData.status, isHostActually, gamePlayerCount, gamePlayerList, roomId, safeUpdate]);
 
+  // ─── Evaluate vote result once every player has voted ───────────────────────
+  // (host-only; prevents the game from being stuck on the voting screen)
+  useEffect(() => {
+    if (!isHostActually || gameData.status !== 'voting') return;
+    if (gamePlayerCount === 0 || voteResultRef.current) return;
+
+    const gamePlayers = gameData.players || {};
+    const votedCount = gamePlayerList.filter(p => gamePlayers[p]?.votedFor).length;
+    if (votedCount < gamePlayerCount) return;
+
+    // Everyone voted — evaluate exactly once.
+    voteResultRef.current = true;
+
+    const result = checkVoteResult(gamePlayers, gamePlayerCount);
+    if (!result) { voteResultRef.current = false; return; }
+
+    if (result.forcedSpy) {
+      // Citizens failed to catch the spy — the spy gets one guess at the place.
+      const spyName = gamePlayerList.find(p => gamePlayers[p]?.isSpy);
+      if (spyName) {
+        safeUpdate(`rooms/${roomId}/gameData`, { spyForced: true, spyRevealing: spyName });
+      }
+      return;
+    }
+
+    // Citizens caught the spy — end the game.
+    const civilianName = gamePlayerList.find(p => !gamePlayers[p]?.isSpy) || roomData.host;
+    if (civilianName) {
+      safeUpdate(`rooms/${roomId}/gameData`, { status: 'finished', winner: 'Civilians' });
+      safeUpdate(`rooms/${roomId}`, { status: 'finished' });
+      recordWin(roomId || '', civilianName, 'spyfall');
+    }
+  }, [gameData.players, gameData.status, isHostActually, gamePlayerCount, gamePlayerList, roomId, roomData.host, safeUpdate]);
+
   const renderErrorToast = () => errorMsg ? (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-600 border border-red-500 text-white px-4 py-2 rounded-2xl font-bold text-sm shadow-[0_0_15px_rgba(220,38,38,0.5)] animate-fade-in">
       {errorMsg}
