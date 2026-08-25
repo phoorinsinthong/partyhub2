@@ -127,9 +127,12 @@ export const checkVoteResult = (players: Record<string, Player>, playerCount: nu
   });
 
   const spyName = gamePlayerList.find(p => players[p].isSpy);
-  const majority = Math.ceil(playerCount / 2);
 
-  if (maxTarget === spyName && maxVotes >= majority) {
+  // Strict majority only — more than half the room. The old `>= ceil(n/2)`
+  // convicted the spy on a dead-even split (2-2 in a 4p room) whenever his
+  // key happened to be inserted first, making the outcome depend on object
+  // key order instead of how people actually voted.
+  if (maxTarget === spyName && maxVotes * 2 > playerCount) {
     return { winner: 'Civilians', forcedSpy: false };
   } else {
     return { winner: null, forcedSpy: true };

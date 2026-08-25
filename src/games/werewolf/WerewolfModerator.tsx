@@ -7,6 +7,7 @@ import {
   UserCheck, Shuffle, Home, Info
 } from 'lucide-react';
 import { ROLES, VOICE_SCRIPTS } from './werewolfData';
+import { safeGetItem, safeSetItem, safeRemoveItem } from '@/utils/safeStorage';
 
 interface PlayerSetup {
   id: string;
@@ -24,7 +25,7 @@ const NIGHT_ORDER = ['cupid', 'werewolf', 'seer', 'bodyguard', 'witch', 'hunter'
 
 const getSavedSession = () => {
   if (typeof window === 'undefined') return null;
-  const saved = localStorage.getItem(STORAGE_KEY);
+  const saved = safeGetItem(STORAGE_KEY);
   if (!saved) return null;
   try {
     const parsed = JSON.parse(saved);
@@ -42,7 +43,7 @@ export const WerewolfModerator: React.FC = () => {
   const navigate = useNavigate();
 
   const handleExit = () => {
-    const sessionStr = localStorage.getItem('partyhub_session');
+    const sessionStr = safeGetItem('partyhub_session');
     if (sessionStr) {
       try {
         const session = JSON.parse(sessionStr);
@@ -112,7 +113,7 @@ export const WerewolfModerator: React.FC = () => {
   // Auto-Save State
   useEffect(() => {
     if (players.length > 0) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      safeSetItem(STORAGE_KEY, JSON.stringify({
         phase,
         players,
         selectedDeck,
@@ -189,7 +190,7 @@ export const WerewolfModerator: React.FC = () => {
   // Reset Game
   const handleResetGame = () => {
     if (confirm('คุณต้องการรีเซ็ตเกม และกลับไปตั้งค่าใหม่ใช่หรือไม่?')) {
-      localStorage.removeItem(STORAGE_KEY);
+      safeRemoveItem(STORAGE_KEY);
       setPhase('setup');
     }
   };

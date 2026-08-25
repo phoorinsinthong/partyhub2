@@ -1,9 +1,27 @@
 import { describe, it, expect } from 'vitest';
-import { 
-  checkWinCondition, 
-  handleDeathSideEffects, 
-  resolveNightActions 
+import {
+  checkWinCondition,
+  handleDeathSideEffects,
+  resolveNightActions,
+  nightActionKey
 } from './werewolfLogic';
+
+describe('nightActionKey', () => {
+  it('should map wolf variants onto the shared pack kill slot', () => {
+    expect(nightActionKey('wolf_cub')).toBe('werewolf');
+    expect(nightActionKey('alpha_wolf')).toBe('werewolf');
+    expect(nightActionKey('lone_wolf')).toBe('werewolf');
+  });
+
+  it('should keep mystic_wolf separate (its nightly action is an inspection)', () => {
+    expect(nightActionKey('mystic_wolf')).toBe('mystic_wolf');
+  });
+
+  it('should leave non-wolf roles untouched', () => {
+    expect(nightActionKey('seer')).toBe('seer');
+    expect(nightActionKey('werewolf')).toBe('werewolf');
+  });
+});
 
 describe('Werewolf Win Conditions', () => {
   it('should award victory to Villagers when all Wolves are dead', () => {

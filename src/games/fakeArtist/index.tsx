@@ -88,6 +88,8 @@ const FakeArtist: React.FC = () => {
   const advancingRef = useRef(false);
   const autoSkipRef = useRef(false);
   const voteProcessedRef = useRef(false);
+  const guessWatchdogRef = useRef(false);
+  const fakeGuessRef = useRef(false);
   const lastPointRef = useRef(null);
   const timerExpiredRef = useRef(false);
   const drawHandlersRef = useRef({ startDraw: (e:any) => {}, moveDraw: (e:any) => {}, endDraw: (e:any) => {} });
@@ -165,8 +167,12 @@ const FakeArtist: React.FC = () => {
     }
 
     if (timeLeft <= 6 && timeLeft > 0) feedback('countdown');
-    
-    if (timeLeft === 0 && !timerExpiredRef.current) {
+
+    // Guard against a stale timeLeft===0 on the commit where an advance echo
+    // lands (useGameTimer defers setTimeLeft): only treat it as expired when
+    // the wall clock agrees this turn really is over.
+    const reallyExpired = Date.now() >= turnStartedAt + turnTime * 1000 - 1500;
+    if (timeLeft === 0 && reallyExpired && !timerExpiredRef.current) {
       timerExpiredRef.current = true;
       feedback('timeUp');
       if (isHost && !autoSkipRef.current) {
@@ -186,7 +192,18 @@ const FakeArtist: React.FC = () => {
         });
       }
     }
-  }, [timeLeft, phase, isHost, currentTurnIndex, currentPlayer, currentRound, roomId, totalTurnsNeeded, turnOrder.length, turnsPlayed]);
+  }, [timeLeft, phase, isHost, currentTurnIndex, currentPlayer, currentRound, roomId, totalTurnsNeeded, turnOrder.length, turnsPlayed, turnStartedAt, turnTime]);
+
+  // Re-arm the expiry latches at the start of each turn. Declared AFTER the
+  // expiry effect above: on the commit where the host's advance write echoes
+  // back, useGameTimer's deferred setTimeLeft hasn't landed yet and timeLeft is
+  // still the stale 0 — if this ran first it would clear the latches and let
+  // the stale-0 expiry fire again. (The wall-clock guard above is the second
+  // layer of defense.)
+  useEffect(() => {
+    timerExpiredRef.current = false;
+    autoSkipRef.current = false;
+  }, [turnStartedAt]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -252,8 +269,11 @@ const FakeArtist: React.FC = () => {
 
   useEffect(() => {
     if (phase !== 'voting' || !isHost || !votes || voteProcessedRef.current) return;
+    // Only count connected players — an offline player stays in roomData for
+    // up to 15 minutes, and waiting for their vote stalled everyone else.
+    const onlinePlayers = players.filter((n) => roomData?.players?.[n]?.online !== false);
     const totalVoted = Object.keys(votes).length;
-    if (totalVoted < players.length) return;
+    if (onlinePlayers.length === 0 || totalVoted < onlinePlayers.length) return;
 
     voteProcessedRef.current = true;
     const tally: Record<string, number> = {};
@@ -261,13 +281,42 @@ const FakeArtist: React.FC = () => {
     const sorted = Object.entries(tally).sort((a, b) => b[1] - a[1]);
     const mostVoted = sorted[0][0];
 
-    if (mostVoted === fakeArtist) {
-      update(ref(db, `rooms/${roomId}/gameData`), { phase: 'fake_guess', voteResult: 'caught' });
-    } else {
-      update(ref(db, `rooms/${roomId}/gameData`), { phase: 'finished', voteResult: 'fake_wins' });
+    (async () => {
+      if (mostVoted === fakeArtist) {
+        const ok = await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'fake_guess', voteResult: 'caught' });
+        if (!ok) voteProcessedRef.current = false; // failed save — allow the tally to retry
+        return;
+      }
+      // Credit only after the finish lands — otherwise the latch reset below
+      // lets the retry award the same win twice.
+      const ok = await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'finished', voteResult: 'fake_wins' });
+      if (!ok) { voteProcessedRef.current = false; return; }
       recordWin(roomId || '', fakeArtist, 'fakeartist');
+    })();
+  }, [votes, phase, players, roomData, isHost, fakeArtist, roomId, safeUpdate]);
+
+  // Only the fake artist can submit the word guess in fake_guess. If they
+  // left or crashed during the phase, award the artists instead of waiting
+  // on a player who is never coming back.
+  useEffect(() => {
+    if (phase !== 'fake_guess') {
+      guessWatchdogRef.current = false;
+      return;
     }
-  }, [votes, phase, players.length, isHost, fakeArtist, roomId]);
+    if (!isHost || !fakeArtist || roomData?.players?.[fakeArtist]) return;
+    if (guessWatchdogRef.current) return;
+    guessWatchdogRef.current = true;
+    (async () => {
+      // Latched: roomData commits land constantly here (presence, votes), and
+      // an unlatched watchdog re-fired this whole block per commit, stacking
+      // duplicate recordWin credits until the phase echo arrived.
+      const ok = await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'finished', voteResult: 'artists_win' });
+      if (!ok) { guessWatchdogRef.current = false; return; }
+      turnOrder.forEach((name: string) => {
+        if (name !== fakeArtist && roomData?.players?.[name]) recordWin(roomId || '', name, 'fakeartist');
+      });
+    })();
+  }, [phase, isHost, fakeArtist, roomId, roomData, turnOrder, safeUpdate]);
 
   const renderErrorToast = () => errorMsg ? (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-4 py-2 rounded-2xl font-bold text-sm shadow-xl">
@@ -280,6 +329,14 @@ const FakeArtist: React.FC = () => {
   useEffect(() => {
     localPathsRef.current = localPaths;
   }, [localPaths]);
+
+  // Mirror of the committed `paths`. endDraw used to build from the render
+  // closure, so a second stroke finished before the DB echo re-rendered would
+  // overwrite the first stroke's write and erase it.
+  const pathsRef = useRef<any[]>(paths);
+  useEffect(() => {
+    pathsRef.current = paths || [];
+  }, [paths]);
 
   const getPos = (e: any) => {
     const canvas = canvasRef.current;
@@ -332,7 +389,8 @@ const FakeArtist: React.FC = () => {
       return;
     }
 
-    const newPaths = [...paths, myPath];
+    const newPaths = [...(pathsRef.current || []), myPath];
+    pathsRef.current = newPaths; // optimistic; the DB echo re-syncs it
     const newTurnsPlayed = turnsPlayed + 1;
     const nextIndex = (currentTurnIndex + 1) % turnOrder.length;
     const nextRound = currentRound + (currentTurnIndex + 1 >= turnOrder.length ? 1 : 0);
@@ -416,15 +474,32 @@ const FakeArtist: React.FC = () => {
 
   const handleFakeGuess = async () => {
     if (!iAmFakeArtist || !guessInput.trim()) return;
-    const correct = guessInput.trim().toLowerCase() === secretWord.toLowerCase();
-    const result = correct ? 'fake_guessed' : 'artists_win';
-    await safeUpdate(`rooms/${roomId}/gameData`, {
-      phase: 'finished',
-      fakeGuess: guessInput.trim(),
-      voteResult: result,
-    });
-    if (correct) {
-      recordWin(roomId || '', fakeArtist, 'fakeartist');
+    if (fakeGuessRef.current) return; // double-tap within the echo window double-credited everyone
+    fakeGuessRef.current = true;
+    try {
+      const correct = guessInput.trim().toLowerCase() === secretWord.toLowerCase();
+      const result = correct ? 'fake_guessed' : 'artists_win';
+      const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, {
+        phase: 'finished',
+        fakeGuess: guessInput.trim(),
+        voteResult: result,
+      });
+      if (!writeOk) return; // latch resets below — the guess can be retried
+      if (correct) {
+        recordWin(roomId || '', fakeArtist, 'fakeartist');
+      } else {
+        // Artists caught the fake and held them to a wrong guess — credit the
+        // artists too (previously this outcome recorded no win at all). Players
+        // live at roomData.players; gameData never has a players key, so the old
+        // gameData.players guard made this loop dead code.
+        turnOrder.forEach((name: string) => {
+          if (name !== fakeArtist && roomData?.players?.[name]) {
+            recordWin(roomId || '', name, 'fakeartist');
+          }
+        });
+      }
+    } finally {
+      fakeGuessRef.current = false;
     }
   };
 

@@ -12,9 +12,17 @@ export function useGameLeave(roomId: string, userNickname: string) {
 
   const confirmLeave = useCallback(async () => {
     setShowConfirm(false);
-    clearSession();
-    await remove(ref(db, `rooms/${roomId}/players/${userNickname}`));
-    navigate('/');
+    try {
+      await remove(ref(db, `rooms/${roomId}/players/${userNickname}`));
+      // Clear only after the seat is really gone (same order as Lobby/GameRoom)
+      // — clearing first meant a failed remove left us in the room with no way
+      // to reconnect.
+      clearSession();
+      navigate('/');
+    } catch {
+      // Leave didn't stick (offline) — keep the session so the reconnect
+      // banner can still bring us back.
+    }
   }, [roomId, userNickname, navigate]);
 
   const cancelLeave = useCallback(() => setShowConfirm(false), []);

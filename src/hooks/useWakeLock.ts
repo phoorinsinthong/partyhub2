@@ -8,25 +8,31 @@ export function useWakeLock() {
   const [isSupported] = useState(() => typeof navigator !== 'undefined' && 'wakeLock' in navigator);
   const [isLocked, setIsLocked] = useState(false);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
+  // Tracks what the USER asked for. The OS auto-releases the sentinel whenever
+  // the tab hides and nulls wakeLockRef via the 'release' event — keying
+  // re-acquisition off that ref meant it could never fire again.
+  const wantLockRef = useRef(false);
 
   const requestWakeLock = useCallback(async () => {
-    if (isSupported && !wakeLockRef.current) {
-      try {
-        const wakeLock = await navigator.wakeLock.request('screen');
-        wakeLockRef.current = wakeLock;
-        setIsLocked(true);
+    if (!isSupported) return;
+    wantLockRef.current = true;
+    if (wakeLockRef.current) return;
+    try {
+      const wakeLock = await navigator.wakeLock.request('screen');
+      wakeLockRef.current = wakeLock;
+      setIsLocked(true);
 
-        wakeLock.addEventListener('release', () => {
-          setIsLocked(false);
-          wakeLockRef.current = null;
-        });
-      } catch (err) {
-        console.warn(`[WakeLock] Failed to request wake lock:`, err);
-      }
+      wakeLock.addEventListener('release', () => {
+        setIsLocked(false);
+        wakeLockRef.current = null;
+      });
+    } catch (err) {
+      console.warn(`[WakeLock] Failed to request wake lock:`, err);
     }
   }, [isSupported]);
 
   const releaseWakeLock = useCallback(async () => {
+    wantLockRef.current = false;
     if (wakeLockRef.current) {
       try {
         await wakeLockRef.current.release();
@@ -41,7 +47,7 @@ export function useWakeLock() {
   // Re-acquire lock if visibility changes (e.g. user minimized and came back)
   useEffect(() => {
     const handleVisibilityChange = async () => {
-      if (wakeLockRef.current !== null && document.visibilityState === 'visible') {
+      if (wantLockRef.current && document.visibilityState === 'visible') {
         await requestWakeLock();
       }
     };

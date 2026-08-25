@@ -5,6 +5,16 @@
 export const WOLF_ROLES = ["werewolf", "alpha_wolf", "dire_wolf", "lone_wolf", "mystic_wolf", "wolf_cub", "wolf_man"];
 
 /**
+ * Night-action storage key for a role. All wolf variants share the pack's single
+ * "werewolf" kill slot (so their panels open/close together and their submissions
+ * land where resolution reads them); mystic_wolf keeps its own slot because its
+ * nightly action is an inspection, not the pack kill.
+ */
+export function nightActionKey(role: string): string {
+  return WOLF_ROLES.includes(role) && role !== 'mystic_wolf' ? 'werewolf' : role;
+}
+
+/**
  * Checks for game win conditions
  * @param {Object} playersData - Map of player names to their data { role, isAlive }
  * @returns {string|null} 'villager', 'werewolf', 'independent', or null

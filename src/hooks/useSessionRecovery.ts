@@ -1,5 +1,8 @@
 import { useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { ref, get } from 'firebase/database';
+import { db, authReady } from '@/firebase';
+import { safeGetItem, safeSetItem, safeRemoveItem } from '@/utils/safeStorage';
 import { useGame } from '@/contexts/GameContext';
 
 /**
@@ -13,43 +16,62 @@ export function useSessionRecovery() {
   const location = useLocation();
 
   useEffect(() => {
+    // Only act while sitting on the home page
+    if (location.pathname !== '/') return;
+
     // 1. ดึงข้อมูลจาก LocalStorage
-    const savedRoomId = localStorage.getItem('lastRoomId');
-    const savedNickname = localStorage.getItem('nickname');
-    const savedTimestamp = localStorage.getItem('lastActiveTime');
-    
-    // ถ้าไม่มีข้อมูล หรืออยู่ที่หน้าแรก ให้เช็คว่าควรดึงกลับไปไหม
-    if (location.pathname === '/' && savedRoomId && savedNickname) {
-      const now = Date.now();
+    const savedRoomId = safeGetItem('lastRoomId');
+    const savedNickname = safeGetItem('nickname');
+    if (!savedRoomId || !savedNickname) return;
+
+    let cancelled = false;
+
+    const restore = async () => {
+      const savedTimestamp = safeGetItem('lastActiveTime');
       const lastActive = savedTimestamp ? parseInt(savedTimestamp, 10) : 0;
-      
-      // ถ้าเพิ่งหลุดไปไม่เกิน 1 ชั่วโมง (3600000 ms) ให้คืนชีพกลับเข้าห้องเดิม
-      if (now - lastActive < 3600000) {
-        console.log('[Recovery] Restoring session for', savedNickname, 'in room', savedRoomId);
-        setRoomId(savedRoomId);
-        
-        // เช็คก่อนว่าจริงๆ แล้วตอนหลุด หลุดจากหน้าเล่นเกม หรือหน้าล็อบบี้
-        // เราสามารถเดาจาก localStorage.getItem('lastPath') ก็ได้ แต่เพื่อความชัวร์ ดันเข้า Game หรือ Lobby ไปก่อน
-        const lastPath = localStorage.getItem('lastPath');
-        if (lastPath) {
-          navigate(lastPath, { replace: true });
-        } else {
-          navigate(`/game/${savedRoomId}`, { replace: true });
-        }
-      } else {
-        // ถ้าเกิน 1 ชั่วโมง ถือว่า session หมดอายุ
-        localStorage.removeItem('lastRoomId');
-        localStorage.removeItem('lastPath');
+
+      // ถ้าเกิน 1 ชั่วโมง ถือว่า session หมดอายุ
+      if (Date.now() - lastActive >= 3600000) {
+        safeRemoveItem('lastRoomId');
+        safeRemoveItem('lastPath');
+        return;
       }
-    }
+
+      // Validate before yanking the user anywhere — a stale entry pointing at
+      // a closed room or a cleaned seat used to teleport them into a ghost
+      // room (and presence then recreated their seat). If we cannot verify
+      // (still offline), leave the user where they are.
+      try {
+        await authReady;
+        const snap = await get(ref(db, `rooms/${savedRoomId}/players/${savedNickname}`));
+        if (!snap.exists()) {
+          safeRemoveItem('lastRoomId');
+          safeRemoveItem('lastPath');
+          return;
+        }
+      } catch {
+        return;
+      }
+
+      if (cancelled) return;
+      console.log('[Recovery] Restoring session for', savedNickname, 'in room', savedRoomId);
+      setRoomId(savedRoomId);
+
+      // เช็คก่อนว่าตอนหลุด หลุดจากหน้าเล่นเกม หรือหน้าล็อบบี้
+      const lastPath = safeGetItem('lastPath');
+      navigate(lastPath || `/game/${savedRoomId}`, { replace: true });
+    };
+
+    restore();
+    return () => { cancelled = true; };
   }, [location.pathname, navigate, setRoomId]);
 
   // คอยอัปเดต timestamp ล่าสุดเสมอเวลาที่อยู่หน้าล็อบบี้หรือหน้าเกม
   useEffect(() => {
     if (roomId && userNickname) {
-      localStorage.setItem('lastRoomId', roomId);
-      localStorage.setItem('lastActiveTime', Date.now().toString());
-      localStorage.setItem('lastPath', location.pathname);
+      safeSetItem('lastRoomId', roomId);
+      safeSetItem('lastActiveTime', Date.now().toString());
+      safeSetItem('lastPath', location.pathname);
     }
   }, [roomId, userNickname, location.pathname]);
 }

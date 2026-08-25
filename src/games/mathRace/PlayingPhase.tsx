@@ -61,7 +61,7 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
 
         <div className="flex items-center justify-between px-2">
           <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg">
-            {t('mathrace.questionNumber', { current: currentQuestion + 1, total: totalQuestions })}
+            {t('mathRace.questionNumber', { current: currentQuestion + 1, total: totalQuestions })}
           </span>
           <TimerDisplay timeLeft={timeLeft} size="sm" />
           <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 rounded-lg shadow-[0_0_10px_rgba(16,185,129,0.2)]">
@@ -76,7 +76,7 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
           className="p-8 text-center bg-slate-900 border border-slate-700 rounded-3xl mx-2 shadow-[0_0_30px_rgba(0,0,0,0.5)] mt-4"
         >
           <p className="text-[10px] font-black text-purple-400 uppercase tracking-widest mb-4">
-            {difficulty === 'easy' ? t('mathrace.difficultyEasy') : difficulty === 'medium' ? t('mathrace.difficultyMedium') : t('mathrace.difficultyHard')}
+            {difficulty === 'easy' ? t('mathRace.difficultyEasy') : difficulty === 'medium' ? t('mathRace.difficultyMedium') : t('mathRace.difficultyHard')}
           </p>
           <p className="font-black text-[56px] text-white leading-tight drop-shadow-lg font-mono tracking-tighter">
             {currentQ.question}
@@ -94,7 +94,7 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={t('mathrace.yourAnswer')}
+                placeholder={t('mathRace.yourAnswer')}
                 className="flex-1 bg-transparent text-center text-[28px] font-black text-white focus:outline-none placeholder-slate-600 h-16 font-mono"
                 disabled={hasAnswered}
               />

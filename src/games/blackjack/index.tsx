@@ -74,7 +74,11 @@ const Blackjack: React.FC = () => {
   };
 
   const getNextTurn = (current: string | null) => {
-    const names = Object.keys(playersData);
+    // Only seat players still connected — a departed player's stale entry
+    // would otherwise keep status 'playing' and stall the table forever.
+    // Only seat players still connected — a departed player's stale gameData
+    // entry would otherwise swallow the turn and stall the hand.
+    const names = Object.keys(playersData).filter((n) => roomData?.players?.[n]?.online !== false);
     const idx = current ? names.indexOf(current) : -1;
     for (let i = idx + 1; i < names.length; i++) {
       if (playersData[names[i]]?.status === 'playing') return names[i];
@@ -82,11 +86,20 @@ const Blackjack: React.FC = () => {
     return null;
   };
 
+  // Serializes hit/stand — a double-tap inside one DB round-trip would pop the
+  // same card twice from the stale render-closure deck.
+  const actionRef = useRef(false);
+
   const handleHit = async () => {
     if (currentTurn !== userNickname) return;
+    if (actionRef.current) return;
 
+    // Bail BEFORE latching — an early return below the latch would leave it
+    // stuck true and brick both Hit and Stand for the rest of the hand.
     const newDeck = [...deck];
     if (newDeck.length === 0) return;
+
+    actionRef.current = true;
 
     const card = newDeck.pop();
     const myHand = [...(playersData[userNickname]?.hand || []), card];
@@ -115,10 +128,13 @@ const Blackjack: React.FC = () => {
     }
 
     await safeUpdate(updates);
+    actionRef.current = false;
   };
 
   const handleStand = async () => {
     if (currentTurn !== userNickname) return;
+    if (actionRef.current) return;
+    actionRef.current = true;
 
     const nextTurn = getNextTurn(currentTurn);
     const updates: Record<string, any> = {
@@ -131,6 +147,7 @@ const Blackjack: React.FC = () => {
     }
 
     await safeUpdate(updates);
+    actionRef.current = false;
   };
 
   // Dealer Auto Play

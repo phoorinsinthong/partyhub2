@@ -1,5 +1,5 @@
 import React from 'react';
-import { HashRouter as Router, Routes, Route } from 'react-router-dom';
+import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Home, Lobby, GameRoom } from '@/pages';
 import { ErrorBoundary, OfflineIndicator, InstallPrompt } from '@/components/core';
 import { ThemeProvider, useKeyboardResize, useSessionRecovery } from '@/hooks';
@@ -29,6 +29,8 @@ function App() {
                 <Route path="/lobby/:roomId" element={<Lobby />} />
                 <Route path="/game/:roomId" element={<GameRoom />} />
                 <Route path="/werewolf-moderator" element={<WerewolfModerator />} />
+                {/* Unknown hashes (stale lastPath, typos) land home instead of a blank page */}
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </div>
             <InstallPrompt />

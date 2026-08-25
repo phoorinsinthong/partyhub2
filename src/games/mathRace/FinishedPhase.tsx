@@ -13,6 +13,7 @@ interface FinishedPhaseProps {
   host: string;
   isHost: boolean;
   handleReplay: () => void;
+  handleBackToLobby: () => void;
   requestLeave: () => void;
 }
 
@@ -24,6 +25,7 @@ export const FinishedPhase: React.FC<FinishedPhaseProps> = ({
   host,
   isHost,
   handleReplay,
+  handleBackToLobby,
   requestLeave,
 }) => {
   const { t } = useTranslation();
@@ -38,16 +40,16 @@ export const FinishedPhase: React.FC<FinishedPhaseProps> = ({
           <h2 className="font-black text-[28px] uppercase tracking-widest text-white mt-2 drop-shadow-md">{t('common.finished') || 'จบเกม!'}</h2>
         </div>
 
-        {winner && (
+        {winner && (winner[1] as number) > 0 && (
           <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
             className="p-6 text-center border-amber-500/50 bg-amber-900/20 mx-4 shadow-[0_0_30px_rgba(245,158,11,0.15)] rounded-3xl border"
           >
             <Crown size={32} className="text-amber-400 mx-auto mb-3 drop-shadow-[0_0_10px_rgba(245,158,11,0.8)]" />
-            <p className="text-[10px] font-black text-amber-500/70 uppercase tracking-widest mb-1">{t('spyfall.citizenWin').split(' ')[0] === 'พลเมือง' ? 'ผู้ชนะ' : 'Winner'}</p>
+            <p className="text-[10px] font-black text-amber-500/70 uppercase tracking-widest mb-1">{t('common.winner')}</p>
             <p className="font-black text-[24px] uppercase tracking-widest text-amber-400 drop-shadow-md">{winner[0]}</p>
-            <p className="text-[32px] font-black text-white drop-shadow-md mt-1">{winner[1] as number} <span className="text-[16px] text-slate-400">{t('taboo.pointsGuesser').split(' ')[1]}</span></p>
+            <p className="text-[32px] font-black text-white drop-shadow-md mt-1">{winner[1] as number} <span className="text-[16px] text-slate-400">{t('common.points')}</span></p>
           </motion.div>
         )}
 
@@ -79,9 +81,9 @@ export const FinishedPhase: React.FC<FinishedPhaseProps> = ({
                 <RotateCcw size={18} className="mr-2 inline-block mb-0.5" />
                 {t('taboo.playAgain')}
               </GiantButton>
-              <button className="flex-1 py-4 text-[12px] font-black uppercase tracking-widest border border-slate-700 bg-slate-800 text-slate-300 rounded-2xl active:scale-95 transition-all hover:border-slate-500" onClick={requestLeave}>
+              <button className="flex-1 py-4 text-[12px] font-black uppercase tracking-widest border border-slate-700 bg-slate-800 text-slate-300 rounded-2xl active:scale-95 transition-all hover:border-slate-500" onClick={handleBackToLobby}>
                 <LogOut size={16} className="mr-2 inline-block mb-0.5" />
-                {t('taboo.leaveRoom')}
+                {t('common.backToLobby') || 'กลับ Lobby'}
               </button>
             </>
           ) : (

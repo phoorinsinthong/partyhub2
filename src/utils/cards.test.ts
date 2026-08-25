@@ -51,15 +51,15 @@ describe('PokDeng Logic', () => {
     expect(result.deng).toBe(2);
   });
 
-  it('should detect 3-deng with 3 cards same suit', () => {
+  it('should keep plain 3-card hands at deng 1', () => {
     const hand = [
       makeCard('A', 'hearts'),
-      makeCard('4', 'hearts'),
-      makeCard('10', 'hearts')
+      makeCard('4', 'spades'),
+      makeCard('10', 'clubs')
     ];
     const result = calculatePokDeng(hand);
     expect(result.score).toBe(5);
-    expect(result.deng).toBe(3);
+    expect(result.deng).toBe(1);
   });
 
   it('should detect Tong (Three of a kind)', () => {
@@ -71,24 +71,52 @@ describe('PokDeng Logic', () => {
     const result = calculatePokDeng(hand);
     expect(result.type).toBe('Tong (ตอง)');
     expect(result.deng).toBe(5);
-    expect(result.weight).toBe(17);
+    expect(result.weight).toBe(23);
   });
 
-  it('should use deng as tiebreaker when weights are equal', () => {
-    const sameSuitHand = [
+  it('should rank special hands above Pok and each other correctly', () => {
+    const pok9 = [makeCard('4', 'spades'), makeCard('5', 'hearts')];
+    const straight = [makeCard('5', 'hearts'), makeCard('6', 'spades'), makeCard('7', 'clubs')];
+    const flush = [makeCard('A', 'hearts'), makeCard('4', 'hearts'), makeCard('10', 'hearts')];
+    const samLueng = [makeCard('J', 'spades'), makeCard('K', 'hearts'), makeCard('Q', 'clubs')];
+    const tong = [makeCard('7', 'spades'), makeCard('7', 'hearts'), makeCard('7', 'clubs')];
+    const straightFlush = [makeCard('5', 'hearts'), makeCard('6', 'hearts'), makeCard('7', 'hearts')];
+
+    const w = (hand: Card[]) => calculatePokDeng(hand).weight;
+    // Mainstream order: เต้ง > ตอง > เซียน > เรียง > เรือง > ป๊อกเก้า
+    expect(w(straightFlush)).toBeGreaterThan(w(tong));
+    expect(w(tong)).toBeGreaterThan(w(samLueng));
+    expect(w(samLueng)).toBeGreaterThan(w(straight));
+    expect(w(straight)).toBeGreaterThan(w(flush));
+    expect(w(flush)).toBeGreaterThan(w(pok9));
+  });
+
+  it('should detect Flush (three of one suit)', () => {
+    const hand = [
       makeCard('A', 'hearts'),
       makeCard('4', 'hearts'),
       makeCard('10', 'hearts')
     ];
-    const normalHand = [
+    const result = calculatePokDeng(hand);
+    expect(result.type).toBe('Flush (เรือง)');
+    expect(result.deng).toBe(5);
+    expect(result.weight).toBe(20);
+  });
+
+  it('should use deng as tiebreaker when weights are equal', () => {
+    const pairHearts = [
       makeCard('A', 'hearts'),
-      makeCard('4', 'spades'),
-      makeCard('10', 'clubs')
+      makeCard('A', 'spades')
     ];
-    const sameSuitResult = calculatePokDeng(sameSuitHand);
+    // Same score as the pair (2), no deng bonus.
+    const normalHand = [
+      makeCard('K', 'spades'),
+      makeCard('2', 'clubs')
+    ];
+    const pairResult = calculatePokDeng(pairHearts);
     const normalResult = calculatePokDeng(normalHand);
-    expect(sameSuitResult.score).toBe(normalResult.score);
-    expect(sameSuitResult.deng).toBe(3);
+    expect(pairResult.weight).toBe(normalResult.weight);
+    expect(pairResult.deng).toBe(2);
     expect(normalResult.deng).toBe(1);
   });
 
@@ -101,7 +129,7 @@ describe('PokDeng Logic', () => {
     const result = calculatePokDeng(hand);
     expect(result.type).toBe('Straight (เรียง)');
     expect(result.deng).toBe(3);
-    expect(result.weight).toBe(15);
+    expect(result.weight).toBe(21);
   });
 
   it('should detect Straight Flush', () => {
@@ -113,7 +141,19 @@ describe('PokDeng Logic', () => {
     const result = calculatePokDeng(hand);
     expect(result.type).toBe('Straight Flush (เรียงสี)');
     expect(result.deng).toBe(5);
-    expect(result.weight).toBe(16);
+    expect(result.weight).toBe(24);
+  });
+
+  it('should detect Sam Lueng (three face cards)', () => {
+    const hand = [
+      makeCard('J', 'spades'),
+      makeCard('Q', 'hearts'),
+      makeCard('K', 'clubs')
+    ];
+    const result = calculatePokDeng(hand);
+    expect(result.type).toBe('Sam Lueng (เซียน)');
+    expect(result.deng).toBe(3);
+    expect(result.weight).toBe(22);
   });
 });
 

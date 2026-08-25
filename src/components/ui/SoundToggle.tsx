@@ -3,7 +3,10 @@ import { Volume2, VolumeX } from 'lucide-react';
 
 const STORAGE_KEY = 'partyhub_sound_enabled';
 
-let _soundEnabled = localStorage.getItem(STORAGE_KEY) !== 'false';
+// Module init runs before any render — blocked-storage browsers throw on any
+// touch, so default to enabled instead of white-screening the app.
+let _soundEnabled = true;
+try { _soundEnabled = localStorage.getItem(STORAGE_KEY) !== 'false'; } catch { /* ignore */ }
 
 export function isSoundEnabled() {
   return _soundEnabled;
@@ -14,7 +17,7 @@ const SoundToggle = () => {
 
   useEffect(() => {
     _soundEnabled = enabled;
-    localStorage.setItem(STORAGE_KEY, enabled ? 'true' : 'false');
+    try { localStorage.setItem(STORAGE_KEY, enabled ? 'true' : 'false'); } catch { /* ignore */ }
   }, [enabled]);
 
   return (

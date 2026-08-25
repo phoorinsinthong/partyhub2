@@ -19,6 +19,12 @@ export function useTurnNotification(isMyTurn: boolean, phase: string) {
           showAlert = !showAlert;
         }, TITLE_FLASH_INTERVAL);
       }
+    } else if (!isMyTurn && flashIntervalRef.current) {
+      // The turn ended while the tab was still hidden — stop flashing a stale
+      // notice instead of leaving it running until the next visibility change.
+      clearInterval(flashIntervalRef.current);
+      flashIntervalRef.current = null;
+      document.title = originalTitleRef.current;
     }
 
     prevIsMyTurnRef.current = isMyTurn;

@@ -94,7 +94,15 @@ const TargetNumber = () => {
         updates.scores = newScores;
       }
 
-      await safeUpdate(`rooms/${roomId}/gameData`, updates);
+      // Gate the credit on the write landing: an ungated recordWin fired even
+      // when the finish failed to save, then fired again on the next expiry.
+      const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, updates);
+      if (writeOk && loser) {
+        // The result screen shows every survivor as a winner — credit them all.
+        playerOrder.forEach((name: string) => {
+          if (name !== loser && players[name]) recordWin(roomId!, name, 'target');
+        });
+      }
     }
   }, [isHost, roomId, roomData]);
 
@@ -257,11 +265,13 @@ const TargetNumber = () => {
     }
 
     try {
-      await safeUpdate(`rooms/${roomId}/gameData`, updates);
-      if (loser) {
-        const newScores = (updates as any).scores;
-        const topWinner = Object.entries(newScores).sort((a: any, b: any) => b[1] - a[1])[0];
-        if (topWinner) await recordWin(roomId, topWinner[0], 'target');
+      const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, updates);
+      if (writeOk && loser) {
+        // The result screen shows every survivor as a winner — credit them all
+        // instead of whichever name happens to sort first among equal scores.
+        playerOrder.forEach((name: string) => {
+          if (name !== loser && roomData?.players?.[name]) recordWin(roomId, name, 'target');
+        });
       }
     } finally {
       advancingRef.current = false;

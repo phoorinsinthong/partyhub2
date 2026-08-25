@@ -47,9 +47,9 @@ const FinishedPhase: React.FC<FinishedPhaseProps> = ({
       {topPlayer && (
         <NeonCard color="amber" className="p-8 text-center border-amber-500/50 bg-amber-950/20 shadow-[0_0_30px_rgba(245,158,11,0.15)] mt-4">
           <Crown size={32} className="text-amber-400 mx-auto mb-4 drop-shadow-[0_0_10px_rgba(245,158,11,0.5)]" />
-          <p className="font-black text-[10px] text-amber-500 uppercase tracking-widest mb-2">{t('spyfall.citizenWin').split(' ')[0] === 'พลเมือง' ? 'ผู้ชนะ' : 'Winner'}</p>
+          <p className="font-black text-[10px] text-amber-500 uppercase tracking-widest mb-2">{t('common.winner')}</p>
           <p className="font-black text-[32px] text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.5)] leading-tight">{topPlayer[0]}</p>
-          <p className="text-[16px] font-black text-amber-400 mt-2">{topPlayer[1] as number} <span className="text-[10px] text-amber-500/70">{t('taboo.pointsGuesser').split(' ')[1]}</span></p>
+          <p className="text-[16px] font-black text-amber-400 mt-2">{topPlayer[1] as number} <span className="text-[10px] text-amber-500/70">{t('common.points')}</span></p>
         </NeonCard>
       )}
 

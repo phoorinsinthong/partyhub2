@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ref, onValue, onDisconnect, update, set, serverTimestamp, remove, get, OnDisconnect } from 'firebase/database';
+import { ref, onValue, onDisconnect, update, set, serverTimestamp, remove, get, runTransaction, OnDisconnect } from 'firebase/database';
 import { db } from '@/firebase';
 
 const GRACE_PERIOD_MS = 600000;
 const GRACE_PERIOD_PLAYING_MS = 900000;
+// How often host-takeover attempts rotate to the next online player and how
+// often non-designated clients re-check that the attempt actually happened.
+const HOST_TAKEOVER_RECHECK_MS = 20000;
 
 export function useHostPromotedToast(): boolean {
   const [show, setShow] = useState(false);
@@ -49,8 +52,18 @@ export function usePresence(roomId: string, nickname: string, isHost: boolean): 
       }
     });
 
-    const unsubConnected = onValue(connectedRef, (snap) => {
+    const unsubConnected = onValue(connectedRef, async (snap) => {
       if (!snap.val() || kickedRef.current) return;
+
+      // Presence may only UPDATE an existing seat — join/create owns seat
+      // creation. An unconditional write here resurrected seats that cleanup
+      // or a kick had removed, bringing ghost players back to life.
+      try {
+        const seatSnap = await get(playerRef);
+        if (kickedRef.current || !seatSnap.exists()) return;
+      } catch {
+        return;
+      }
 
       // Cancel any previously registered onDisconnect handlers before re-registering
       onDisconnectRefs.current.forEach(od => { try { od.cancel(); } catch { /* ignore */ } });
@@ -83,9 +96,17 @@ export function usePresence(roomId: string, nickname: string, isHost: boolean): 
       if (visibilityTimerRef.current) {
         clearTimeout(visibilityTimerRef.current);
       }
-      visibilityTimerRef.current = setTimeout(() => {
+      visibilityTimerRef.current = setTimeout(async () => {
         if (kickedRef.current) return;
         wasOfflineDueToVisibilityRef.current = true;
+        // Same no-resurrection rule as the connect handler: never write to a
+        // seat that no longer exists.
+        try {
+          const seatSnap = await get(playerRef);
+          if (kickedRef.current || !seatSnap.exists()) return;
+        } catch {
+          return;
+        }
         update(playerRef, {
           online: false,
           lastSeen: Date.now()
@@ -104,13 +125,21 @@ export function usePresence(roomId: string, nickname: string, isHost: boolean): 
       }
       if (wasOfflineDueToVisibilityRef.current) {
         wasOfflineDueToVisibilityRef.current = false;
-        update(playerRef, {
-          online: true,
-          lastSeen: serverTimestamp()
-        });
-        if (isHost) {
-          set(hostDisconnectedRef, null);
-        }
+        (async () => {
+          try {
+            const seatSnap = await get(playerRef);
+            if (kickedRef.current || !seatSnap.exists()) return;
+          } catch {
+            return;
+          }
+          update(playerRef, {
+            online: true,
+            lastSeen: serverTimestamp()
+          });
+          if (isHost) {
+            set(hostDisconnectedRef, null);
+          }
+        })();
       }
     };
 
@@ -161,11 +190,11 @@ export function usePresence(roomId: string, nickname: string, isHost: boolean): 
       const elapsed = Date.now() - hostDisconnectedTime;
       const remaining = GRACE_PERIOD_MS - elapsed;
 
-      const GM_GAMES = ['werewolf', 'twentyquestions'];
+      const GM_GAMES = ['werewolf', 'werewolf_physical', 'twentyquestions'];
 
       const handleHostGone = async () => {
-        // Stagger: only the first online player (sorted alphabetically) should attempt transfer
-        // Others wait a bit and re-check to avoid race conditions
+        // Every online client runs this at grace expiry; the transaction
+        // claim below decides the single promoter.
         const playersSnap = await get(ref(db, `rooms/${roomId}/players`));
         if (!playersSnap.exists()) {
           remove(ref(db, `rooms/${roomId}`));
@@ -182,13 +211,27 @@ export function usePresence(roomId: string, nickname: string, isHost: boolean): 
           return;
         }
 
-        // Only the first online player (alphabetically) performs the transfer
-        const [firstOnlineName] = onlinePlayers[0];
-        if (firstOnlineName !== nickname) return;
-
-        // Re-check hostDisconnectedAt (may have been cleared by another client)
+        // Re-check hostDisconnectedAt fresh — this run may be a scheduled
+        // retry long after the snapshot that scheduled it.
         const hostStillGone = await get(ref(db, `rooms/${roomId}/hostDisconnectedAt`));
-        if (!hostStillGone.val()) return;
+        const stillGoneAt = hostStillGone.val();
+        if (!stillGoneAt) return;
+
+        // Claim the takeover with an exact-value CAS so exactly one client
+        // promotes, regardless of clock skew or simultaneous retries — the
+        // previous rotation index saturated after one grace period (every
+        // client picked the last-alphabetical player forever) and skewed
+        // clocks could elect two promoters at once. Losers re-check shortly;
+        // a winner that dies before finishing leaves an expiring claim that
+        // another client steals (see the string branch of the watcher).
+        const claimValue = `claim:${nickname}:${Date.now() + HOST_TAKEOVER_RECHECK_MS}`;
+        const claimResult = await runTransaction(hostStillGone.ref, (cur) =>
+          cur === stillGoneAt ? claimValue : undefined
+        );
+        if (!claimResult.committed) {
+          cleanupTimerRef.current = setTimeout(handleHostGone, HOST_TAKEOVER_RECHECK_MS);
+          return;
+        }
 
         const roomSnap = await get(ref(db, `rooms/${roomId}`));
         if (!roomSnap.exists()) return;
@@ -202,20 +245,45 @@ export function usePresence(roomId: string, nickname: string, isHost: boolean): 
         }
 
         const oldHost = room.host;
-        const newHostName = firstOnlineName;
+        // The live claimer promotes itself: it demonstrably has working JS,
+        // which is exactly what a wedged candidate used to lack.
+        const newHostName = nickname;
 
         // Perform atomic update for all changes to prevent race conditions or invalid states
         const updates: Record<string, unknown> = {};
         updates['host'] = newHostName;
-        updates['hostDisconnectedAt'] = null;
+        updates['hostDisconnectedAt'] = null; // also releases our own claim
         updates[`players/${newHostName}/isHost`] = true;
         if (oldHost && players[oldHost]) {
           updates[`players/${oldHost}/isHost`] = false;
         }
 
-        await update(ref(db, `rooms/${roomId}`), updates);
-        window.dispatchEvent(new CustomEvent('partyhub:hostPromoted'));
+        try {
+          await update(ref(db, `rooms/${roomId}`), updates);
+          window.dispatchEvent(new CustomEvent('partyhub:hostPromoted'));
+        } catch {
+          // Promotion failed — release the claim so someone else can try.
+          await set(hostDisconnectedRef, stillGoneAt).catch(() => {});
+          cleanupTimerRef.current = setTimeout(handleHostGone, HOST_TAKEOVER_RECHECK_MS);
+        }
       };
+
+      // A string value is a takeover claim (`claim:<name>:<deadline>`): some
+      // client won the CAS above and is mid-promotion. Wait out its deadline,
+      // then re-check — a claimer that died before finishing gets stolen.
+      // (Kept below handleHostGone's declaration: referencing it from up
+      // there threw a TDZ ReferenceError and killed the watcher.)
+      if (typeof disconnectedAt === 'string') {
+        const sep = disconnectedAt.lastIndexOf(':');
+        const holder = sep >= 0 ? disconnectedAt.slice(6, sep) : '';
+        const deadline = Number(disconnectedAt.slice(sep + 1)) || 0;
+        if (holder !== nickname && Date.now() < deadline) {
+          cleanupTimerRef.current = setTimeout(handleHostGone, deadline - Date.now() + 1000);
+        } else if (holder !== nickname) {
+          cleanupTimerRef.current = setTimeout(handleHostGone, 1000);
+        }
+        return;
+      }
 
       if (remaining <= 0) {
         handleHostGone();

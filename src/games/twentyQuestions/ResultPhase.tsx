@@ -52,7 +52,7 @@ const ResultPhase: React.FC<ResultPhaseProps> = ({
         {wordGuessed && topVoted && (
           <div className="mt-4 bg-slate-900/50 p-3 rounded-xl border border-slate-800">
             <p className="text-[11px] font-bold text-slate-400">
-              {t('spyfall.spyGuessed').split(' ')[0] === 'สายลับ' ? 'โดนโหวตมากสุด' : 'Top Voted'}: <span className="font-black text-slate-200">{topVoted}</span>
+              {t('common.topVoted')}: <span className="font-black text-slate-200">{topVoted}</span>
               {caughtInsider ? ' ✅' : ' ❌'}
             </p>
           </div>

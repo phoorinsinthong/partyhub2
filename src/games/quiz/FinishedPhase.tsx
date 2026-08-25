@@ -42,7 +42,7 @@ const FinishedPhase: React.FC<FinishedPhaseProps> = ({
       </div>
 
       {/* Winner */}
-      {winner && (
+      {winner && (winner[1] as number) > 0 && (
         <NeonCard color="amber" className="p-6 text-center border-amber-500/50 bg-amber-900/20 mx-4 shadow-[0_0_30px_rgba(245,158,11,0.15)]">
           <Crown size={32} className="text-amber-400 mx-auto mb-3 drop-shadow-[0_0_10px_rgba(245,158,11,0.8)]" />
           <p className="font-black text-[18px] uppercase tracking-widest text-amber-500">{winner[0]}</p>

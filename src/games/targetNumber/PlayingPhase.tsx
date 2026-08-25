@@ -55,12 +55,12 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
             <Target size={20} />
           </div>
           <div>
-            <p className="text-[9px] text-slate-500 font-black uppercase tracking-widest">{t('target.description').split(' ')[0] === 'ทาย' ? 'ตัวเลขปัจจุบัน' : 'Current Number'}</p>
+          <p className="text-[9px] text-slate-500 font-black uppercase tracking-widest">{t('target.currentNumber')}</p>
             <p className="font-black text-3xl text-white font-mono">{currentCount}</p>
           </div>
         </div>
         <div className="text-right bg-slate-950 px-3 py-2 rounded-xl border border-slate-800">
-          <p className="text-[9px] text-slate-500 font-black uppercase tracking-widest">{t('taboo.currentScores').split(' ')[0] === 'คะแนน' ? 'คะแนนของคุณ' : 'Your Score'}</p>
+          <p className="text-[9px] text-slate-500 font-black uppercase tracking-widest">{t('target.yourScore')}</p>
           <p className="font-black text-rose-500 text-xl">{gameData.scores?.[userNickname] || 0}</p>
         </div>
       </div>
@@ -68,12 +68,12 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
       {/* Hint Range */}
       {!isTargetChooser && (
         <NeonCard color="amber" className="p-4 text-center border-amber-500/30 bg-amber-950/20">
-          <p className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-3">💡 {t('target.description').split(' ')[0] === 'ทาย' ? 'ช่วงตัวเลขใบ้' : 'Hint Range'}</p>
+          <p className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-3">💡 {t('target.hintRange')}</p>
           <div className="flex items-center justify-center gap-4">
             <span className="bg-amber-500/20 text-amber-400 font-black text-3xl font-mono px-4 py-2 rounded-xl border border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.2)]">
               {range.min}
             </span>
-            <span className="text-slate-400 font-black text-[12px] uppercase tracking-widest">{t('target.description').split(' ')[0] === 'ทาย' ? 'ถึง' : 'to'}</span>
+            <span className="text-slate-400 font-black text-[12px] uppercase tracking-widest">{t('target.to')}</span>
             <span className="bg-amber-500/20 text-amber-400 font-black text-3xl font-mono px-4 py-2 rounded-xl border border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.2)]">
               {range.max}
             </span>
@@ -98,9 +98,9 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
             exit={{ opacity: 0 }}
             className="bg-slate-900 border border-slate-800 p-4 text-center rounded-3xl"
           >
-            <p className="text-[10px] text-slate-500 font-black uppercase tracking-widest mb-2">{t('target.description').split(' ')[0] === 'ทาย' ? 'เมื่อกี้' : 'Just now'}</p>
+            <p className="text-[10px] text-slate-500 font-black uppercase tracking-widest mb-2">{t('target.justNow')}</p>
             <p className="font-bold text-[14px]">
-              <span className="text-rose-400 font-black">{lastMove.player}</span> <span className="text-slate-400">{t('target.description').split(' ')[0] === 'ทาย' ? 'นับ' : 'counted'}</span>{' '}
+              <span className="text-rose-400 font-black">{lastMove.player}</span> <span className="text-slate-400">{t('target.counted')}</span>{' '}
               <span className="text-white font-black bg-slate-800 px-2 py-1 rounded border border-slate-700">
                 {lastMove.numbers.join(', ')}
               </span>
@@ -118,7 +118,7 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
           {isMyTurn ? t('target.yourTurn') : t('target.waitTurn', { name: '' }).trim()}
         </p>
         <p className={`text-[16px] font-black uppercase tracking-widest ${isMyTurn ? 'text-emerald-400 drop-shadow-[0_0_10px_rgba(16,185,129,0.5)]' : 'text-slate-300'}`}>
-          {isMyTurn ? (t('target.description').split(' ')[0] === 'ทาย' ? 'เร็วเข้า! เลือกจำนวนเลขที่จะนับ' : 'Hurry! Select how many to count') : t('target.waitTurn', { name: currentPlayer })}
+          {isMyTurn ? t('target.hurryCount') : t('target.waitTurn', { name: currentPlayer })}
         </p>
       </NeonCard>
 
@@ -129,14 +129,14 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
           animate={{ scale: 1, opacity: 1 }}
           className="flex flex-col gap-3 mt-2"
         >
-          <p className="text-center text-[10px] font-black text-slate-500 uppercase tracking-widest">🎮 {t('target.description').split(' ')[0] === 'ทาย' ? 'เลือกจำนวนเลขที่จะนับ' : 'Choose how many to count'}</p>
+          <p className="text-center text-[10px] font-black text-slate-500 uppercase tracking-widest">🎮 {t('target.chooseCount')}</p>
           <div className="grid grid-cols-3 gap-2">
             <button
               className="bg-blue-950/30 p-4 flex flex-col items-center gap-2 border-2 border-blue-500/40 rounded-3xl active:scale-95 transition-all hover:bg-blue-900/40 hover:border-blue-400 shadow-[0_0_15px_rgba(59,130,246,0.1)]"
               onClick={() => handleMove(1)}
             >
               <span className="text-3xl font-black text-blue-400 drop-shadow-[0_0_10px_rgba(59,130,246,0.5)]">+1</span>
-              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{t('target.description').split(' ')[0] === 'ทาย' ? 'นับ 1 ตัว' : 'Count 1'}</span>
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{t('target.countN', { n: 1 })}</span>
               <span className="text-[11px] text-blue-300 font-bold bg-blue-900/50 px-2 py-0.5 rounded-full border border-blue-500/30">{currentCount + 1}</span>
             </button>
             <button
@@ -144,7 +144,7 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
               onClick={() => handleMove(2)}
             >
               <span className="text-3xl font-black text-emerald-400 drop-shadow-[0_0_10px_rgba(16,185,129,0.5)]">+2</span>
-              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{t('target.description').split(' ')[0] === 'ทาย' ? 'นับ 2 ตัว' : 'Count 2'}</span>
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{t('target.countN', { n: 2 })}</span>
               <span className="text-[11px] text-emerald-300 font-bold bg-emerald-900/50 px-2 py-0.5 rounded-full border border-emerald-500/30">{currentCount + 1}-{currentCount + 2}</span>
             </button>
             <button
@@ -152,7 +152,7 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
               onClick={() => handleMove(3)}
             >
               <span className="text-3xl font-black text-amber-400 drop-shadow-[0_0_10px_rgba(245,158,11,0.5)]">+3</span>
-              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{t('target.description').split(' ')[0] === 'ทาย' ? 'นับ 3 ตัว' : 'Count 3'}</span>
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{t('target.countN', { n: 3 })}</span>
               <span className="text-[11px] text-amber-300 font-bold bg-amber-900/50 px-2 py-0.5 rounded-full border border-amber-500/30">{currentCount + 1}-{currentCount + 3}</span>
             </button>
           </div>

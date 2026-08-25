@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { QrCode, X, Sparkles } from 'lucide-react';
-import { ref, set, get } from 'firebase/database';
+import { ref, set, onValue, runTransaction } from 'firebase/database';
 import { db, auth, authReady } from '@/firebase';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
@@ -10,6 +10,7 @@ import { SoundToggle } from '@/components/ui';
 import ReconnectBanner, { saveSession } from '@/components/core/ReconnectBanner';
 import { loadAvatar, generateRandomSeed, getRandomGradient, saveAvatar } from '@/utils/avatars';
 import { rateLimitCreateRoom, rateLimitJoinRoom } from '@/utils/rateLimit';
+import { safeGetItem, safeSetItem } from '@/utils/safeStorage';
 import { useGame } from '@/contexts/GameContext';
 import { useHaptics } from '@/hooks';
 
@@ -25,7 +26,7 @@ const Home: React.FC = () => {
   const { vibrateLight, vibrateMedium, vibrateHeavy } = useHaptics();
   
   const [step, setStep] = useState<Step>('setup');
-  const [nickname, setNickname] = useState(() => localStorage.getItem('nickname') || '');
+  const [nickname, setNickname] = useState(() => safeGetItem('nickname') || '');
   const [error, setError] = useState('');
   const [showQR, setShowQR] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -76,7 +77,7 @@ const Home: React.FC = () => {
     
     setError('');
     vibrateLight();
-    localStorage.setItem('nickname', trimmedName);
+    safeSetItem('nickname', trimmedName);
     setUserNickname(trimmedName);
     setStep('action');
   };
@@ -93,24 +94,28 @@ const Home: React.FC = () => {
       if (!currentUser) { setError('ยังไม่ได้เข้าสู่ระบบ — ลองรีเฟรช'); return; }
       
       const uid = currentUser.uid;
+      // Claim the code atomically: a plain check-then-set here let two
+      // creators racing on the same code overwrite each other's rooms.
       let code = '';
-      for (let i = 0; i < 5; i++) {
+      let committed = false;
+      for (let i = 0; i < 5 && !committed; i++) {
         code = Math.random().toString(36).substring(2, 6).toUpperCase();
-        const existing = await get(ref(db, `rooms/${code}/host`));
-        if (!existing.exists()) break;
-        if (i === 4) { setError('สร้างรหัสห้องไม่ได้ ลองใหม่อีกครั้ง'); return; }
+        const now = Date.now();
+        const result = await runTransaction(ref(db, `rooms/${code}`), (room) => {
+          if (room) return; // code already taken — try another
+          return {
+            host: nickname, status: 'waiting', createdAt: now, currentGame: null,
+            players: { [nickname]: {
+              name: nickname, isHost: true, joinedAt: now,
+              avatar: avatarSeed, avatarColor: avatarGradient, uid,
+            } }
+          };
+        });
+        committed = result.committed;
       }
-      
-      const now = Date.now();
-      await set(ref(db, `rooms/${code}`), {
-        host: nickname, status: 'waiting', createdAt: now, currentGame: null,
-        players: { [nickname]: {
-          name: nickname, isHost: true, joinedAt: now,
-          avatar: avatarSeed, avatarColor: avatarGradient, uid,
-        } }
-      });
-      
-      localStorage.setItem('isHost', 'true');
+      if (!committed) { setError('สร้างรหัสห้องไม่ได้ ลองใหม่อีกครั้ง'); return; }
+
+      safeSetItem('isHost', 'true');
       saveSession(code, nickname);
       vibrateMedium();
       navigate(`/lobby/${code}`);
@@ -125,33 +130,68 @@ const Home: React.FC = () => {
   const handleJoinRoom = useCallback(async (roomCode: string) => {
     if (isSubmitting) return;
     if (!rateLimitJoinRoom()) { setError('เข้าห้องบ่อยเกินไป รอสักครู่นะ'); vibrateHeavy(); return; }
-    
+
     setIsSubmitting(true);
-    vibrateMedium();
+    let stopRoomWatch: (() => void) | null = null;
     try {
       await authReady;
       const currentUser = auth.currentUser;
       if (!currentUser) { setError('ยังไม่ได้เข้าสู่ระบบ — ลองรีเฟรช'); return; }
-      
+
       const uid = currentUser.uid;
-      const snap = await get(ref(db, `rooms/${roomCode}`));
-      if (!snap.exists()) { setError('ไม่พบห้องนี้ (รหัสผิดหรือปิดไปแล้ว)'); vibrateHeavy(); return; }
-      
-      const data = snap.val();
-      if (data.status !== 'waiting') { setError('ห้องนี้เริ่มเล่นไปแล้ว'); vibrateHeavy(); return; }
-      
-      const currentPlayers = data.players ? Object.keys(data.players).length : 0;
-      const maxLimit = data.currentGame === 'werewolf_physical' ? 100 : 50;
-      if (currentPlayers >= maxLimit) { setError(`ห้องเต็มแล้ว (สูงสุด ${maxLimit} คน)`); vibrateHeavy(); return; }
-      if (data.players?.[nickname]) { setError('ชื่อนี้มีคนใช้แล้วในห้องนี้'); vibrateHeavy(); return; }
-      
-      const now = Date.now();
-      await set(ref(db, `rooms/${roomCode}/players/${nickname}`), {
-        name: nickname, isHost: false, joinedAt: now,
-        avatar: avatarSeed, avatarColor: avatarGradient, uid,
+      const roomRef = ref(db, `rooms/${roomCode}`);
+      // Hold a LIVE listener across the transaction below. runTransaction
+      // evaluates against the local cache first, and a client that has never
+      // listened to this path has nothing cached — the `!room` guard saw null
+      // and aborted before the request ever reached the server, so every join
+      // died instantly with a misleading error.
+      const firstSnap: any = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => { stopRoomWatch?.(); reject(new Error('watch timeout')); }, 8000);
+        const stop = onValue(
+          roomRef,
+          (snap: any) => {
+            clearTimeout(timer);
+            stopRoomWatch = stop; // keep it alive through the transaction
+            resolve(snap);
+          },
+          (err) => { clearTimeout(timer); stopRoomWatch = stop; reject(err); }
+        );
       });
+      if (!firstSnap?.exists()) { setError('ไม่พบห้องนี้ (รหัสผิดหรือปิดไปแล้ว)'); vibrateHeavy(); return; }
+      const roomInfo = firstSnap.val();
+      if (roomInfo.status !== 'waiting') { setError('ห้องนี้เริ่มเล่นไปแล้ว'); vibrateHeavy(); return; }
+      const maxLimit = roomInfo.currentGame === 'werewolf_physical' ? 100 : 50;
+      if (!roomInfo.players?.[nickname] && Object.keys(roomInfo.players || {}).length >= maxLimit) {
+        setError(`ห้องเต็มแล้ว (สูงสุด ${maxLimit} คน)`); vibrateHeavy();
+        return;
+      }
+
+      // Claim ONLY our own seat. A whole-room transaction would rewrite every
+      // player's node, and the `uid === auth.uid` validation on each seat
+      // rejects any write carrying someone else's identity — every guest got
+      // permission_denied, always. A seat-scoped write carries just our uid;
+      // a seat already held by a different account aborts the claim below.
+      const seatResult = await runTransaction(
+        ref(db, `rooms/${roomCode}/players/${nickname}`),
+        (seat: any) => {
+          if (seat && seat.uid !== uid) return; // nickname held by another login
+          return {
+            name: nickname,
+            isHost: false,
+            joinedAt: seat?.joinedAt || Date.now(),
+            avatar: avatarSeed,
+            avatarColor: avatarGradient,
+            uid,
+          };
+        }
+      );
+
+      if (!seatResult.committed) {
+        setError('ชื่อนี้มีคนใช้แล้วในห้องนี้'); vibrateHeavy();
+        return;
+      }
       
-      localStorage.setItem('isHost', 'false');
+      safeSetItem('isHost', 'false');
       saveSession(roomCode, nickname);
       vibrateMedium();
       navigate(`/lobby/${roomCode}`);
@@ -159,6 +199,7 @@ const Home: React.FC = () => {
       setError('เกิดข้อผิดพลาดในการเข้าห้อง: ' + (err.message || ''));
       vibrateHeavy();
     } finally {
+      stopRoomWatch?.();
       setIsSubmitting(false);
     }
   }, [isSubmitting, nickname, avatarSeed, avatarGradient, navigate, vibrateMedium, vibrateHeavy]);

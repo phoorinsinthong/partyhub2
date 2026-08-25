@@ -114,7 +114,9 @@ const TwentyQuestions = () => {
     } else if (phase === 'voting') {
       await handleVoteEnd();
     }
-  }, [isHost, roomData?.gameData?.phase]);
+    // Votes must be a dep: handleVoteEnd tallies them from this closure, and
+    // without it the timer fires a tally taken before anyone voted.
+  }, [isHost, roomData?.gameData?.phase, roomData?.gameData?.votes]);
 
   const { timeLeft } = useGameTimer(roomData?.gameData?.timerEnd, isHost ? handleTimeUpLocal : null);
 
@@ -283,11 +285,15 @@ const TwentyQuestions = () => {
 
     try {
       if (roundNumber >= nonHostPlayers.length) {
-        await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'finished', usedWords: newUsedWords, timerEnd: null });
-        feedback('victory');
-        const sortedScores = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
-        if (sortedScores.length > 0 && sortedScores[0][1] > 0) {
-          await recordWin(roomId, sortedScores[0][0], 'twentyquestions');
+        // Gate the credit on the write landing — the latch resets below, so a
+        // failed save retries and an ungated credit would double-award.
+        const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'finished', usedWords: newUsedWords, timerEnd: null });
+        if (writeOk) {
+          feedback('victory');
+          const sortedScores = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
+          if (sortedScores.length > 0 && sortedScores[0][1] > 0) {
+            await recordWin(roomId, sortedScores[0][0], 'twentyquestions');
+          }
         }
       } else {
         const nextInsider = nonHostPlayers[Math.floor(Math.random() * nonHostPlayers.length)];

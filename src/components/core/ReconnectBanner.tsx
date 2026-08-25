@@ -1,23 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import { ref, get } from 'firebase/database';
-import { db, authReady } from '@/firebase';
+import { db, auth, authReady } from '@/firebase';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { RotateCcw, X } from 'lucide-react';
 import { GAME_NAMES } from '@/utils/gameData';
+import { safeGetItem, safeSetItem, safeRemoveItem } from '@/utils/safeStorage';
 import { useGame } from '@/contexts/GameContext';
 
 const SESSION_KEY = 'partyhub_session';
 
 export function saveSession(roomId, nickname) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify({ roomId, nickname, timestamp: Date.now() }));
+  // Stamp the browser's auth uid so a session can never be used to take over
+  // a seat that now belongs to someone else's device.
+  safeSetItem(SESSION_KEY, JSON.stringify({
+    roomId, nickname, uid: auth.currentUser?.uid || null, timestamp: Date.now(),
+  }));
 }
 
 export function clearSession() {
-  localStorage.removeItem(SESSION_KEY);
-  localStorage.removeItem('lastRoomId');
-  localStorage.removeItem('lastActiveTime');
-  localStorage.removeItem('lastPath');
+  safeRemoveItem(SESSION_KEY);
+  safeRemoveItem('lastRoomId');
+  safeRemoveItem('lastActiveTime');
+  safeRemoveItem('lastPath');
 }
 
 const ReconnectBanner = () => {
@@ -29,7 +34,7 @@ const ReconnectBanner = () => {
   const { setUserNickname } = useGame();
 
   useEffect(() => {
-    const raw = localStorage.getItem(SESSION_KEY);
+    const raw = safeGetItem(SESSION_KEY);
     if (!raw) return;
 
     try {
@@ -44,7 +49,15 @@ const ReconnectBanner = () => {
         get(ref(db, `rooms/${data.roomId}`)).then((snap) => {
         if (snap.exists()) {
           const room = snap.val();
-          if (room.players?.[data.nickname]) {
+          const seat = room.players?.[data.nickname];
+          // Ownership check: if both sides know a uid and they disagree, this
+          // device is not the seat's owner (e.g. someone re-joined under the
+          // same nickname from another phone) — don't offer to take it over.
+          if (seat && data.uid && seat.uid && data.uid !== seat.uid) {
+            clearSession();
+            return;
+          }
+          if (seat) {
             setSession(data);
             setRoomMeta({
               gameName: GAME_NAMES[room.currentGame] || null,
@@ -74,7 +87,7 @@ const ReconnectBanner = () => {
       return;
     }
     const room = snap.val();
-    localStorage.setItem('nickname', session.nickname);
+    safeSetItem('nickname', session.nickname);
     setUserNickname(session.nickname);
     if (room.status === 'playing' || room.status === 'finished') {
       navigate(`/game/${session.roomId}`);

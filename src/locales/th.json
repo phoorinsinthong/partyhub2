@@ -7,6 +7,9 @@
     "times": "ครั้ง",
     "round": "รอบ",
     "points": "คะแนน",
+    "winner": "ผู้ชนะ",
+    "reroll": "สุ่มใหม่",
+    "topVoted": "โดนโหวตมากสุด",
     "finished": "จบเกม!",
     "playAgain": "เล่นอีกรอบ",
     "backToLobby": "กลับ Lobby",
@@ -16,7 +19,9 @@
     "error": "เกิดข้อผิดพลาด ลองอีกครั้ง",
     "next": "ถัดไป",
     "viewResults": "ดูผลลัพธ์",
-    "loading": "กำลังโหลด..."
+    "loading": "กำลังโหลด...",
+    "waitingHostPlayAgain": "รอ Host เริ่มเกมใหม่...",
+    "revealAfterRound": "เปิดเผยหลังรอบจบ"
   },
   "spyfall": {
     "title": "Spyfall",
@@ -240,7 +245,15 @@
     "question": "โจทย์ที่",
     "yourAnswer": "คำตอบของคุณ",
     "answered": "ตอบแล้ว",
-    "winnerIs": "ผู้ชนะคือ {{name}}"
+    "winnerIs": "ผู้ชนะคือ {{name}}",
+    "questionNumber": "โจทย์ที่ {{current}}/{{total}}",
+    "difficulty": "ระดับความยาก",
+    "difficultyEasy": "ง่าย",
+    "difficultyMedium": "ปานกลาง",
+    "difficultyHard": "ยาก",
+    "results": "เฉลยข้อนี้",
+    "nextQuestion": "ข้อถัดไป",
+    "viewResults": "ดูผลลัพธ์"
   },
   "target": {
     "title": "เลขเป้า (Target Number)",
@@ -250,7 +263,29 @@
     "choosingTarget": "กำลังเลือกเป้าหมาย...",
     "targetIs": "เป้าหมายคือ",
     "yourTurn": "ตาของคุณ!",
-    "waitTurn": "ตาของ {{name}}"
+    "waitTurn": "ตาของ {{name}}",
+    "setTarget": "ตั้งเป้าหมาย",
+    "confirmTarget": "ยืนยัน",
+    "waitChooser": "{{name}} กำลังเลือก...",
+    "gameOver": "จบเกม!",
+    "loserIs": "{{name}} แพ้!",
+    "boomLost": "ตู้ม! คุณระเบิดแล้ว",
+    "survivors": "ผู้รอดชีวิต",
+    "pointsUnit": "แต้ม",
+    "currentNumber": "ตัวเลขปัจจุบัน",
+    "yourScore": "คะแนนของคุณ",
+    "hintRange": "ช่วงตัวเลขใบ้",
+    "to": "ถึง",
+    "justNow": "เมื่อกี้",
+    "counted": "นับ",
+    "hurryCount": "เร็วเข้า! เลือกจำนวนเลขที่จะนับ",
+    "chooseCount": "เลือกจำนวนเลขที่จะนับ",
+    "countN": "นับ {{n}} ตัว",
+    "setupHint": "เลือกตัวเลขระหว่าง 1 ถึง 100 ผู้เล่นอื่นจะเห็นช่วง ±5 เท่านั้น",
+    "ruleChooser": "คนหนึ่งจะถูกสุ่มให้ตั้งตัวเลขลับ 1-100",
+    "ruleHint": "ผู้เล่นอื่นจะเห็นช่วงใบ้ (±5 จากเป้า)",
+    "ruleTurns": "ผลัดกันนับ +1, +2, หรือ +3",
+    "ruleLose": "ใครนับถึงตัวเลขเป้า...แพ้!"
   },
   "insider": {
     "title": "Insider (20 คำถาม)",
@@ -263,6 +298,20 @@
     "youAreInsider": "คุณคือ Insider!",
     "youAreCommon": "คุณคือคนธรรมดา",
     "voting": "ช่วงโหวต!",
-    "insiderIs": "Insider คือ"
+    "insiderIs": "Insider คือ",
+    "roleMaster": "ผู้ดำเนินเกม",
+    "roleMasterDesc": "คุณรู้คำลับ! ตอบคำถามและให้คำใบ้โดยไม่เฉลยคำตอบตรงๆ",
+    "roleInsider": "ผู้สมรู้ร่วมคิด",
+    "roleInsiderDesc": "คุณรู้คำลับ! ปั่นหัวให้ทุกคนเข้าใจว่าคุณก็กำลังเดา อย่าให้ถูกจับได้",
+    "roleCommon": "คนธรรมดา",
+    "roleCommonDesc": "ร่วมกันหาคำลับให้เจอ! แต่ระวังผู้สมรู้ร่วมคิดที่แฝงตัวอยู่ในกลุ่ม",
+    "categoryTitle": "หมวดหมู่",
+    "votingPhase": "ช่วงโหวต!",
+    "voteInsider": "โหวตว่าใครคือ Insider",
+    "wordGuessedDesc": "{{name}} เดาคำลับได้แล้ว —",
+    "voted": "โหวตแล้ว",
+    "commonsWin": "จับ Insider ได้สำเร็จ!",
+    "insiderWin": "Insider หนีรอด!",
+    "insiderWas": "Insider คือ {{name}}"
   }
 }

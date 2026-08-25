@@ -33,31 +33,38 @@ const OfflineIndicator = () => {
   return (
     <AnimatePresence>
       {!isOnline && (
+        // A full-screen takeover here locked players out of the whole app on
+        // any transient offline blip (wifi handoff, brief sleep) — mid-turn in
+        // a game there was nothing they could do but stare at it. A banner
+        // still warns loudly without hijacking the screen.
         <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          initial={{ y: -80, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: -80, opacity: 0 }}
+          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
           style={{
             position: 'fixed',
-            inset: 0,
+            top: 0,
+            left: 0,
+            right: 0,
             zIndex: 99999,
             display: 'flex',
-            flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            background: 'var(--bg-body)',
+            gap: '10px',
+            padding: '12px 16px',
+            background: 'rgba(15, 23, 42, 0.95)',
+            borderBottom: '2px solid var(--danger, #ef4444)',
+            color: '#fff',
           }}
-          className="neon-error-bg"
         >
-          <div className="flex flex-col items-center animate-neon-flicker">
-            <WifiOff size={80} className="text-danger mb-6" strokeWidth={1.5} />
-            <h1 className="font-display font-black text-4xl text-danger tracking-widest uppercase text-center">
-              Connection<br/>Lost
-            </h1>
-            <p className="mt-4 text-white/70 font-body text-center max-w-[250px] font-medium">
-              ไฟตก! สัญญาณขาดหาย<br/>กรุณาตรวจสอบอินเทอร์เน็ตของคุณ
-            </p>
-          </div>
+          <WifiOff size={20} className="text-danger animate-neon-flicker" strokeWidth={2} />
+          <span className="font-display font-black text-[13px] text-danger tracking-widest uppercase">
+            Connection Lost
+          </span>
+          <span className="text-white/70 font-body text-[11px] font-medium">
+            สัญญาณขาดหาย — ตรวจสอบอินเทอร์เน็ตของคุณ
+          </span>
         </motion.div>
       )}
 

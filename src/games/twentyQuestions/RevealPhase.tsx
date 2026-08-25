@@ -44,10 +44,10 @@ const RevealPhase: React.FC<RevealPhaseProps> = ({
           <p className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-3">{t('insider.roleMaster')} 👑</p>
           {showCategory && <p className="text-[11px] font-bold text-slate-400 mb-4">{t('insider.category', { name: category })}</p>}
           <p className="font-black text-[36px] text-white drop-shadow-[0_0_15px_rgba(245,158,11,0.5)] mb-4 leading-tight">{secretWord}</p>
-          <p className="text-[11px] font-medium text-slate-400 bg-slate-900/50 p-3 rounded-xl border border-slate-800">{t('insider.roleMasterDesc').split('!')[1].trim()}</p>
+          <p className="text-[11px] font-medium text-slate-400 bg-slate-900/50 p-3 rounded-xl border border-slate-800">{(t('insider.roleMasterDesc').split('!')[1] ?? t('insider.roleMasterDesc')).trim()}</p>
           <div className="flex flex-col gap-3 mt-6 w-full">
             <button onClick={handleRerollWord} className="w-full py-4 text-[12px] font-black uppercase tracking-widest border border-amber-500/50 bg-amber-500/10 text-amber-400 rounded-2xl active:scale-95 transition-all flex items-center justify-center gap-2 hover:bg-amber-500/20 shadow-[0_0_15px_rgba(245,158,11,0.1)]">
-              <Shuffle size={16} /> {t('spyfall.actualLocation').split(' ')[0] === 'สถานที่' ? 'สุ่มใหม่' : 'Reroll'}
+              <Shuffle size={16} /> {t('common.reroll')}
             </button>
             <GiantButton color="emerald" onClick={handleStartDiscussion} className="w-full">
               <Clock size={20} className="mr-2 inline-block mb-1" /> {t('taboo.startNow')} ({Math.floor(discussionTime / 60)} {t('taboo.roundTime').includes('Time') ? 'min' : 'นาที'})

@@ -72,7 +72,7 @@ const DrawingPlayingPhase: React.FC<Props> = ({
             {round + 1}/{totalRounds}
           </span>
           <span className="text-[9px] font-black text-amber-500 bg-amber-500/10 border border-amber-500/30 px-2 py-1 rounded-lg mr-2 uppercase tracking-widest">
-            {{ easy: 'ง่าย', medium: 'กลาง', hard: 'ยาก', funny: 'ฮาๆ', random: 'สุ่ม', custom: 'กำหนดเอง' }[gameData.difficulty as keyof typeof ROUND_TIME] || 'ง่าย'}
+            {{ easy: 'ง่าย', medium: 'กลาง', hard: 'ยาก', funny: 'ฮาๆ', random: 'สุ่ม', custom: 'กำหนดเอง' }[gameData.difficulty as string] || 'ง่าย'}
           </span>
           <TimerDisplay timeLeft={timeLeft} />
         </div>

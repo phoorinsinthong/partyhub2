@@ -47,10 +47,14 @@ const JoinStep: React.FC<JoinStepProps> = ({
         <h2 className="font-display font-black text-2xl text-white tracking-widest uppercase mb-2">Join Room</h2>
         <p className="text-slate-400 text-sm font-medium mb-8">กรอกรหัสห้อง 4 หลักจากหน้าจอโฮสต์</p>
 
-        <OtpInput 
-          length={4} 
-          onComplete={handleJoinRoom} 
-          disabled={isSubmitting} 
+        {/* key remounts on every error transition so a failed join clears the
+            boxes — OtpInput owns its digits internally and had no other way
+            to reset between attempts. */}
+        <OtpInput
+          key={error}
+          length={4}
+          onComplete={handleJoinRoom}
+          disabled={isSubmitting}
         />
 
         <AnimatePresence>

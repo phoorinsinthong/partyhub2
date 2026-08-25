@@ -42,10 +42,10 @@ export const WaitingPhase: React.FC<WaitingPhaseProps> = ({ errorMsg, isHost, st
         <NeonCard color="rose" className="mt-6 p-4 text-left border-rose-500/30 bg-rose-950/20 text-sm text-slate-300 mx-4">
           <h4 className="text-[10px] font-black text-rose-400 uppercase tracking-widest mb-3 text-center">{t('spyfall.timerTitle')}</h4>
           <div className="space-y-3 font-medium text-[11px] leading-relaxed">
-            <p>🎯 {t('target.description').split(' ')[0] === 'ทาย' ? 'คนหนึ่งจะถูกสุ่มให้ตั้งตัวเลขลับ 1-100' : 'One player will be randomly selected to set a secret number 1-100'}</p>
-            <p>💡 {t('target.description').split(' ')[0] === 'ทาย' ? 'ผู้เล่นอื่นจะเห็นช่วงใบ้ (±5 จากเป้า)' : 'Other players will see a hint range (±5 from target)'}</p>
-            <p>🔢 {t('target.description').split(' ')[0] === 'ทาย' ? 'ผลัดกันนับ +1, +2, หรือ +3' : 'Take turns counting +1, +2, or +3'}</p>
-            <p>💀 {t('target.description').split(' ')[0] === 'ทาย' ? 'ใครนับถึงตัวเลขเป้า...แพ้!' : 'Whoever counts to the target number... loses!'}</p>
+            <p>🎯 {t('target.ruleChooser')}</p>
+            <p>💡 {t('target.ruleHint')}</p>
+            <p>🔢 {t('target.ruleTurns')}</p>
+            <p>💀 {t('target.ruleLose')}</p>
           </div>
         </NeonCard>
       </div>

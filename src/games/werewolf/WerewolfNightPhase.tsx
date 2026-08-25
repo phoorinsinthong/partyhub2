@@ -4,7 +4,14 @@ import { useWerewolf } from './WerewolfContext';
 import { useWerewolfActions } from './useWerewolfActions';
 import { GiantButton } from '@/components/ui';
 import { VOICE_SCRIPTS, ROLES } from './werewolfData';
-import { resolveNightActions, WOLF_ROLES } from './werewolfLogic';
+import { resolveNightActions, WOLF_ROLES, nightActionKey } from './werewolfLogic';
+
+// Display config for the witch's two potion steps (they share the witch's
+// role config but write to separate resolution keys).
+const POTION_STEPS: Record<string, { label: string }> = {
+  witch_heal: { label: '🧪 ใช้ยาชุบชีวิต' },
+  witch_poison: { label: '☠️ ใช้ยาพิษ' },
+};
 
 export const WerewolfNightPhase: React.FC = () => {
   const { wwData, isGM, myRole, myIsAlive, dayCount, activeScriptIndex, setActiveScriptIndex, safeUpdate } = useWerewolf();
@@ -38,15 +45,28 @@ export const WerewolfNightPhase: React.FC = () => {
           <div className="bg-slate-900/40 rounded-xl p-4 border border-indigo-500/20 space-y-4">
             {(() => {
               const deckRoles = Object.entries(wwData.deckCounts || {}).filter(([, c]) => (c as number) > 0).map(([r]) => r);
-              const actionRoles = Object.keys(ROLES).filter(r => 
-                deckRoles.includes(r) && 
+              const actionRoles = Object.keys(ROLES).filter(r =>
+                deckRoles.includes(r) &&
                 (ROLES[r].actionPhase === 'nightly' || (ROLES[r].actionPhase === 'firstNight' && dayCount === 1))
               );
-              
+
               const activeRoles = actionRoles.sort((a, b) => {
                 if (ROLES[a].team !== ROLES[b].team) return ROLES[a].team === 'werewolf' ? -1 : 1;
                 return a.localeCompare(b);
+              }).flatMap(r => {
+                // The witch's step becomes two potion steps, hidden once used.
+                if (r === 'witch') {
+                  const potions = wwData.witchPotions || {};
+                  const steps: string[] = [];
+                  if (!potions.healUsed) steps.push('witch_heal');
+                  if (!potions.poisonUsed) steps.push('witch_poison');
+                  return steps;
+                }
+                return [r];
               });
+
+              const baseOf = (k: string) =>
+                k === 'witch_heal' ? 'witchHeal' : k === 'witch_poison' ? 'witchPoison' : k;
 
               return (
                 <div className="space-y-6">
@@ -55,9 +75,15 @@ export const WerewolfNightPhase: React.FC = () => {
                   </div>
 
                   {activeRoles.map((roleKey, idx) => {
-                    const role = ROLES[roleKey];
-                    const rolePlayers = Object.entries(wwPlayers).filter(([, p]: [string, any]) => p.role === roleKey && p.role !== 'gm');
-                    const deckCount = (wwData.deckCounts || {})[roleKey] || 0;
+                    const isPotion = roleKey === 'witch_heal' || roleKey === 'witch_poison';
+                    const baseRoleKey = isPotion ? 'witch' : roleKey;
+                    // Wolf variants share the pack's "werewolf" storage slot —
+                    // reading the raw role key here meant the GM's pick never
+                    // showed as selected in physical mode.
+                    const base = isPotion ? baseOf(roleKey) : nightActionKey(roleKey);
+                    const role = ROLES[baseRoleKey];
+                    const rolePlayers = Object.entries(wwPlayers).filter(([, p]: [string, any]) => p.role === baseRoleKey && p.role !== 'gm');
+                    const deckCount = (wwData.deckCounts || {})[baseRoleKey] || 0;
                     const isCurrentStep = activeScriptIndex === idx;
                     
                     return (
@@ -70,33 +96,34 @@ export const WerewolfNightPhase: React.FC = () => {
                       >
                         <div className="flex justify-between items-start">
                           <p className="text-sm font-bold flex items-center gap-1" style={{ color: role.color }}>
-                            {idx + 2}. {role.icon} {role.name} ลืมตาขึ้นมา... <span className="text-xs opacity-70">({rolePlayers.length}/{deckCount} คน)</span>
+                            {idx + 2}. {role.icon} {role.name}{isPotion && ` (${POTION_STEPS[roleKey].label})`} ลืมตาขึ้นมา... <span className="text-xs opacity-70">({rolePlayers.length}/{deckCount} คน)</span>
                           </p>
                           {isCurrentStep && <span className="px-1 py-0.5 bg-indigo-500 text-[8px] font-black text-white rounded uppercase">Active</span>}
                         </div>
                         
-                        {VOICE_SCRIPTS[roleKey] && isCurrentStep && (
+                        {VOICE_SCRIPTS[baseRoleKey] && isCurrentStep && (
                           <div className="p-1 bg-white/5 rounded border border-white/10 text-[11px] text-yellow-400 italic px-2 animate-pulse">
-                            🎤 "{VOICE_SCRIPTS[roleKey]}"
+                            🎤 "{VOICE_SCRIPTS[baseRoleKey]}"
                           </div>
                         )}
-                        
+
                         {isCurrentStep && (
                           <>
                             <p className="text-[10px] text-indigo-300/80 mb-1">ระบุเป้าหมาย (หากต้องการให้ระบบช่วยจำ):</p>
                             <div className="flex flex-wrap gap-1 mb-2">
                               {Object.entries(wwPlayers).filter(([, p]: [string, any]) => p.role !== 'gm' && p.isAlive).map(([name]) => {
-                                const isSelected = roleKey === 'cupid' 
-                                  ? nightActions['cupidTarget']?.split(',').includes(name)
-                                  : nightActions[`${roleKey}Target`] === name;
-                                  
+                                const currentTarget = nightActions[`${base}Target`];
+                                const isSelected = roleKey === 'cupid'
+                                  ? currentTarget?.split(',').includes(name)
+                                  : currentTarget === name;
+
                                 return (
                                   <button
                                     key={name}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       if (roleKey === 'cupid') {
-                                        const current = nightActions['cupidTarget'] ? nightActions['cupidTarget'].split(',') : [];
+                                        const current = nightActions[`${base}Target`] ? nightActions[`${base}Target`].split(',') : [];
                                         let next;
                                         if (current.includes(name)) {
                                           next = current.filter((t: string) => t !== name);
@@ -105,7 +132,7 @@ export const WerewolfNightPhase: React.FC = () => {
                                         }
                                         gmSubmitForRole('cupid', next.join(','));
                                       } else {
-                                        gmSubmitForRole(roleKey, nightActions[`${roleKey}Target`] === name ? 'skip' : name);
+                                        gmSubmitForRole(roleKey, currentTarget === name ? 'skip' : name);
                                       }
                                     }}
                                     className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${

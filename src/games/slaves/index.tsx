@@ -7,6 +7,7 @@ import { useGameUpdate } from '@/hooks';
 import { useTranslation } from 'react-i18next';
 import { PlayingCard } from '@/components/ui';
 import { createDeck, shuffleDeck, sortCardsSlaves, analyzePlay, validatePlay } from '@/utils/cards';
+import { getAvatarUrl } from '@/utils/avatars';
 import { LeaveConfirmModal } from '@/components/ui';
 import { motion, AnimatePresence } from 'framer-motion';
 import { recordWin } from '@/components/features';
@@ -75,8 +76,12 @@ const Slaves: React.FC = () => {
       playersInit[name].hand = sortCardsSlaves(playersInit[name].hand);
     });
 
+    // Replay ("เล่นอีกรอบ" from the result modal) bumps the session round so
+    // the King leads instead of the 3♣️ rule. A fresh start is always round 1.
+    const nextRound = phase === 'result' ? roundCount + 1 : 1;
+
     // If round > 1, the first turn is the King (or whoever won)
-    if (roundCount > 1 && ranks.length > 0) {
+    if (nextRound > 1 && ranks.length > 0 && playerNames.includes(ranks[0])) {
       firstTurn = ranks[0]; // King goes first
     }
 
@@ -87,11 +92,14 @@ const Slaves: React.FC = () => {
       currentTurn: firstTurn,
       table: { cards: [] },
       ranks: [],
+      roundCount: nextRound,
     });
   };
 
   const getNextTurn = (current: string | null, currentPlayers: Record<string, any>) => {
-    const names = Object.keys(currentPlayers);
+    // Only seat players still connected — a departed player keeps their stale
+    // gameData entry (with cards) forever, which would swallow the turn.
+    const names = Object.keys(currentPlayers).filter((n) => !!roomData?.players?.[n]);
     let idx = current ? names.indexOf(current) : -1;
     for (let i = 0; i < names.length; i++) {
       idx = (idx + 1) % names.length;
@@ -173,27 +181,35 @@ const Slaves: React.FC = () => {
     }
 
     // Check if finished
+    let kingToRecord: string | null = null;
     if (newHand.length === 0) {
       const newRanks = [...ranks, userNickname];
       updates.ranks = newRanks;
-      
+
       const survivors = playerNames.filter(name => (playersData[name].hand?.length > 0 && name !== userNickname));
       if (survivors.length <= 1) {
         if (survivors.length === 1) newRanks.push(survivors[0]);
         updates.phase = 'result';
         updates.ranks = newRanks;
-        if (newRanks.length > 0) recordWin(roomId, newRanks[0], 'slaves');
+        kingToRecord = newRanks.length > 0 ? newRanks[0] : null;
       }
     }
 
-    await safeUpdate(updates);
+    const writeOk = await safeUpdate(updates);
     setSelectedCards([]);
     advancingRef.current = false;
+    // Credit the scoreboard only after the state actually persisted — on a
+    // failed write the player retries, which would have counted the win twice.
+    if (writeOk && kingToRecord) recordWin(roomId, kingToRecord, 'slaves');
   };
 
   const handlePass = async () => {
     if (currentTurn !== userNickname) return;
-    
+    // Passing only makes sense against a combo already on the table. On an
+    // empty table the leader must play — passing here would also compute the
+    // next lead from a nonexistent table.playedBy.
+    if (!table.cards || table.cards.length === 0) return;
+
     const updates: Record<string, any> = {
       [`players/${userNickname}/isPass`]: true,
     };
@@ -206,7 +222,13 @@ const Slaves: React.FC = () => {
       updates.table = { cards: [] };
       // Previous player (who played highest) starts new round
       const lastPlayer = table.playedBy;
-      updates.currentTurn = playersData[lastPlayer]?.hand?.length > 0 ? lastPlayer : getNextTurn(lastPlayer, playersData);
+      let starter = playersData[lastPlayer]?.hand?.length > 0 ? lastPlayer : getNextTurn(lastPlayer, playersData);
+      if (!starter) {
+        // Everyone else finished or passed — lead falls to the first player
+        // still holding cards rather than stranding the game on a null turn.
+        starter = playerNames.find(n => (playersData[n]?.hand?.length || 0) > 0) || lastPlayer;
+      }
+      updates.currentTurn = starter;
       playerNames.forEach(name => {
         updates[`players/${name}/isPass`] = false;
       });
@@ -280,8 +302,10 @@ const Slaves: React.FC = () => {
           return (
             <div key={name} className={`flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition-all shrink-0 min-w-[70px] ${isTurn ? 'bg-amber-500/20 border-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.3)]' : 'bg-slate-900 border-slate-700 opacity-80'}`}>
               <div className="relative">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-sm ${isFinished ? 'bg-amber-500/20 border border-amber-500/30' : 'bg-slate-800 border border-slate-700'}`}>
-                  {isFinished ? '🏆' : (roomData.players[name]?.avatar || '👤')}
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-sm overflow-hidden ${isFinished ? 'bg-amber-500/20 border border-amber-500/30' : 'bg-slate-800 border border-slate-700'}`}>
+                  {isFinished ? '🏆' : (roomData.players[name]?.avatar ? (
+                    <img src={getAvatarUrl(roomData.players[name].avatar)} alt={name} className="w-[120%] h-[120%] object-cover mt-[20%]" style={{ imageRendering: 'pixelated' }} />
+                  ) : '👤')}
                 </div>
                 {isTurn && <div className="absolute -top-1 -right-1 w-3 h-3 bg-neon-green rounded-full border border-slate-900 animate-pulse shadow-[0_0_8px_rgba(0,255,0,0.8)]" />}
               </div>

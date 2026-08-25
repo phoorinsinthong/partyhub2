@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ref, update, increment } from 'firebase/database';
+import { ref, update, runTransaction, increment } from 'firebase/database';
 import { db } from '@/firebase';
 import { useTranslation } from 'react-i18next';
 import { useGame } from '@/contexts/GameContext';
@@ -127,12 +127,14 @@ const Taboo = () => {
     try {
       if (nextIndex >= describerOrder.length) {
         const sortedScores = Object.entries(scores).sort((a, b) => (b[1] as number) - (a[1] as number));
-        await safeUpdate(`rooms/${roomId}/gameData`, {
+        // Gate the credit on the write landing — the latch resets below, so a
+        // failed save retries and an ungated credit would double-award.
+        const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, {
           phase: 'finished',
           usedWords: newUsedWords,
           timerEnd: null
         });
-        if (sortedScores.length > 0 && (sortedScores[0][1] as number) > 0) {
+        if (writeOk && sortedScores.length > 0 && (sortedScores[0][1] as number) > 0) {
           await recordWin(roomId, sortedScores[0][0], 'taboo');
         }
       } else {
@@ -217,10 +219,14 @@ const Taboo = () => {
     feedback('tap');
     try {
       const [newCard] = getRandomCards(1, usedWords, gameData.cardMode || 'all');
-      await safeUpdate(`rooms/${roomId}/gameData`, {
-        skipsUsed: skipsUsed + 1,
-        previewCard: newCard,
-      });
+      // Cap inside a transaction: increment(1) alone could push skipsUsed past
+      // MAX_SKIPS when two taps raced past the stale local check.
+      const result = await runTransaction(
+        ref(db, `rooms/${roomId}/gameData/skipsUsed`),
+        (cur) => (typeof cur === 'number' && cur < MAX_SKIPS ? cur + 1 : undefined)
+      );
+      if (!result.committed) return;
+      await safeUpdate(`rooms/${roomId}/gameData`, { previewCard: newCard });
     } finally {
       skipRef.current = false;
     }

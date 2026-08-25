@@ -3,6 +3,8 @@
  * Falls back silently on devices that don't support vibration.
  */
 
+import { safeGetItem } from './safeStorage';
+
 export const haptic = {
   /** Light tap — button press, selection */
   light() {
@@ -53,12 +55,15 @@ function getCtx(): AudioContext {
   if (!audioCtx) {
     audioCtx = new AudioCtx();
   }
-  if (audioCtx.state === 'suspended') audioCtx.resume();
+  // resume() rejects when triggered outside a user gesture (e.g. a turn
+  // notification fired by a remote Firebase event) — swallow it; the next
+  // tap-driven call resumes for real.
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
   return audioCtx;
 }
 
 function isSoundEnabled() {
-  return localStorage.getItem('partyhub_sound_enabled') !== 'false';
+  return safeGetItem('partyhub_sound_enabled') !== 'false';
 }
 
 type OscillatorKind = OscillatorType;

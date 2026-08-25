@@ -13,6 +13,7 @@ import { GiantButton } from '@/components/ui';
 import { EpicPopup } from '@/components/ui';
 import { LeaveConfirmModal } from '@/components/ui';
 import { DrinkingCard } from './DrinkingCard';
+import { getAvatarUrl } from '@/utils/avatars';
 import { RuleEditorModal } from './RuleEditorModal';
 
 const DEFAULT_RULES: Record<string, string> = {
@@ -84,14 +85,21 @@ const DrinkingGame: React.FC = () => {
     }
   }, [isHost, roomId, deck.length, drawnCards.length, userNickname]);
 
+  // Show the rule popup to everyone except the drawer when a NEW card lands in
+  // gameData. Tracked by card id — the old Date.now()-window compared the
+  // drawer's clock against each viewer's, so a device >3s off either never saw
+  // the popup or replayed a stale one on reload. Seeding the ref with the card
+  // present at mount keeps reload/join from replaying history.
+  const seenCardIdRef = useRef(currentCard ? String(currentCard.id) : '');
+
   useEffect(() => {
-    if (currentCard && gameData.lastAction?.by !== userNickname && gameData.lastAction?.time > Date.now() - 3000) {
-      const timer = setTimeout(() => {
-        setRulePopup({ show: true, card: currentCard });
-        vibrateMedium();
-      }, 0);
-      return () => clearTimeout(timer);
-    }
+    if (!currentCard) return;
+    if (gameData.lastAction?.by === userNickname) return;
+    const cardId = String(currentCard.id);
+    if (cardId === seenCardIdRef.current) return;
+    seenCardIdRef.current = cardId;
+    setRulePopup({ show: true, card: currentCard });
+    vibrateMedium();
   }, [currentCard, gameData.lastAction, userNickname, vibrateMedium]);
 
   if (!roomData) return null;
@@ -218,8 +226,10 @@ const DrinkingGame: React.FC = () => {
         <NeonCard color={isMyTurn ? 'amber' : 'slate'} glow={isMyTurn} className="w-full max-w-sm text-center py-6">
           <p className="text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">Current Turn</p>
           <div className="flex-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-slate-800 flex-center text-2xl border-2 border-slate-600 shadow-inner">
-              {roomData.players[currentTurnPlayer]?.avatar || '👤'}
+            <div className="w-12 h-12 rounded-2xl bg-slate-800 flex-center overflow-hidden border-2 border-slate-600 shadow-inner">
+              {roomData.players[currentTurnPlayer]?.avatar ? (
+                <img src={getAvatarUrl(roomData.players[currentTurnPlayer].avatar)} alt={currentTurnPlayer} className="w-[120%] h-[120%] object-cover mt-[20%]" style={{ imageRendering: 'pixelated' }} />
+              ) : '👤'}
             </div>
             <span
               className={`font-display text-2xl font-black ${

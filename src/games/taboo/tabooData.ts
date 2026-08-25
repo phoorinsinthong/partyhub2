@@ -198,7 +198,9 @@ export const TABOO_CARDS = [
   { word: "งอแง", taboo: ["ร้องไห้", "เด็ก", "อยาก", "โวย", "หงุดหงิด"] },
 ];
 
-const FUNNY_START_INDEX = 132;
+// Index of the first card after the "// ... [FUNNY_START]" marker above
+// ("แฟนเก่า"). Keep in sync if cards are added/removed before it.
+const FUNNY_START_INDEX = 101;
 
 export function getRandomCards(count = 1, excludeWords = [], mode = 'all') {
   let base = TABOO_CARDS;

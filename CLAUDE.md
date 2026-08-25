@@ -37,7 +37,7 @@ public/          Static assets, icons, favicon.svg (pixel Rockman style)
 - Personal stats use `useEffect` watching game phase === 'finished' with a `personalRecordedRef` guard to prevent double-recording
 - `advancingRef` pattern prevents double-tap on async Firebase actions
 - Room cleanup: probabilistic (33% of clients) + age-based + host disconnect detection
-- Rate limiting: 3 room creates per 60s, 5 joins per 60s
+- Rate limiting: 3 room creates per 60s, 10 joins per 60s
 
 ## Games (13 total)
 

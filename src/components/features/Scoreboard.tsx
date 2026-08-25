@@ -1,18 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { ref, onValue, update, get, remove } from 'firebase/database';
+import { ref, onValue, runTransaction, remove } from 'firebase/database';
 import { db } from '@/firebase';
-import { Trophy, Medal, Star, X, Trash2 } from 'lucide-react';
+import { Trophy, X, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GAME_NAMES } from '@/utils/gameData';
 
 export async function recordWin(roomId, winnerName, gameName) {
+  // Transaction on the per-player node: a read-modify-write here used to lose
+  // increments whenever two wins landed close together (e.g. team games that
+  // credit several players in one round).
   const scoreRef = ref(db, `rooms/${roomId}/scoreboard/${winnerName}`);
-  const snap = await get(scoreRef);
-  const current = snap.val() || { wins: 0, games: {} };
-  current.wins = (current.wins || 0) + 1;
-  current.games = current.games || {};
-  current.games[gameName] = (current.games[gameName] || 0) + 1;
-  await update(ref(db, `rooms/${roomId}/scoreboard`), { [winnerName]: current });
+  await runTransaction(scoreRef, (current) => {
+    const next = current || { wins: 0, games: {} };
+    next.wins = (next.wins || 0) + 1;
+    next.games = next.games || {};
+    next.games[gameName] = (next.games[gameName] || 0) + 1;
+    return next;
+  });
 }
 
 const MEDALS = ['1st', '2nd', '3rd'];

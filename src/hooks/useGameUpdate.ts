@@ -7,8 +7,11 @@ export const useGameUpdate = (roomId: string | null) => {
   const { t } = useTranslation();
   const [errorMsg, setErrorMsg] = useState('');
 
-  const safeUpdate = useCallback(async (arg1: any, arg2?: any) => {
-    if (!roomId) return;
+  // Resolves true when the write reached the database, false when skipped or
+  // failed — callers that must not repeat side effects (e.g. recordWin) gate
+  // on this so a retry doesn't double-count.
+  const safeUpdate = useCallback(async (arg1: any, arg2?: any): Promise<boolean> => {
+    if (!roomId) return false;
     try {
       let targetRef;
       let updatesObj;
@@ -30,10 +33,12 @@ export const useGameUpdate = (roomId: string | null) => {
       if (updatesObj && typeof updatesObj === 'object') {
         await update(targetRef, updatesObj);
       }
+      return true;
     } catch (error) {
       console.error("Game update failed", error);
       setErrorMsg(t('common.error') || 'เกิดข้อผิดพลาด ลองอีกครั้ง');
       setTimeout(() => setErrorMsg(''), 3000);
+      return false;
     }
   }, [roomId, t]);
 

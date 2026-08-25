@@ -50,7 +50,7 @@ export const SetupPhase: React.FC<SetupPhaseProps> = ({
           >
             <div>
               <h2 className="text-[28px] font-black mb-2 uppercase tracking-widest text-amber-500 drop-shadow-md">{t('target.setTarget')}</h2>
-              <p className="text-slate-400 text-[11px] font-black uppercase tracking-widest leading-relaxed max-w-[280px] mx-auto">{t('target.description').split(' ')[0] === 'ทาย' ? 'เลือกตัวเลขระหว่าง 1 ถึง 100 ผู้เล่นอื่นจะเห็นช่วง ±5 เท่านั้น' : 'Choose a number between 1 and 100. Others will only see ±5 range.'}</p>
+              <p className="text-slate-400 text-[11px] font-black uppercase tracking-widest leading-relaxed max-w-[280px] mx-auto">{t('target.setupHint')}</p>
             </div>
 
             <div className="flex flex-col gap-6 items-center">

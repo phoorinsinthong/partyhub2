@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Download, X } from 'lucide-react';
+import { safeGetItem, safeSetItem } from '@/utils/safeStorage';
 
 const InstallPrompt = () => {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -13,7 +14,7 @@ const InstallPrompt = () => {
     if (isInstalled) return;
 
     // Check if user previously dismissed
-    const dismissed = localStorage.getItem('pwa-dismissed');
+    const dismissed = safeGetItem('pwa-dismissed');
     if (dismissed) {
       const dismissedAt = parseInt(dismissed, 10);
       // Show again after 7 days
@@ -51,7 +52,7 @@ const InstallPrompt = () => {
 
   const handleDismiss = () => {
     setShowPrompt(false);
-    localStorage.setItem('pwa-dismissed', Date.now().toString());
+    safeSetItem('pwa-dismissed', Date.now().toString());
   };
 
   if (isInstalled || !showPrompt) return null;

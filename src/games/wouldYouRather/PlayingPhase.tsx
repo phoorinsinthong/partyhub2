@@ -81,7 +81,7 @@ export const PlayingPhase: React.FC<Props> = ({
               myVote === 'a' ? 'text-indigo-100' : 'text-slate-200'
             }`}
           >
-            {currentQuestion?.a}
+            {currentQuestion?.optionA ?? currentQuestion?.a}
           </span>
           {myVote && (
             <div className="relative z-10 flex flex-col items-center">
@@ -129,7 +129,7 @@ export const PlayingPhase: React.FC<Props> = ({
               myVote === 'b' ? 'text-pink-100' : 'text-slate-200'
             }`}
           >
-            {currentQuestion?.b}
+            {currentQuestion?.optionB ?? currentQuestion?.b}
           </span>
           {myVote && (
             <div className="relative z-10 flex flex-col items-center">

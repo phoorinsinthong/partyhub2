@@ -34,18 +34,18 @@ export const WaitingPhase: React.FC<WaitingPhaseProps> = ({
           >
             🧮
           </motion.div>
-          <h2 className="font-black text-[32px] uppercase tracking-widest text-white mb-2 drop-shadow-md">{t('mathrace.title')}</h2>
-          <p className="text-slate-400 text-[12px] font-bold leading-relaxed max-w-xs mx-auto">{t('mathrace.description')}</p>
+          <h2 className="font-black text-[32px] uppercase tracking-widest text-white mb-2 drop-shadow-md">{t('mathRace.title')}</h2>
+          <p className="text-slate-400 text-[12px] font-bold leading-relaxed max-w-xs mx-auto">{t('mathRace.description')}</p>
         </div>
 
         {isHost && (
           <NeonCard color="purple" className="p-4 mx-4 border-purple-500/30 bg-purple-900/10">
-            <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3 text-center">{t('mathrace.difficulty')}</h3>
+            <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3 text-center">{t('mathRace.difficulty')}</h3>
             <div className="flex gap-2">
               {[
-                { key: 'easy', label: t('mathrace.difficultyEasy') },
-                { key: 'medium', label: t('mathrace.difficultyMedium') },
-                { key: 'hard', label: t('mathrace.difficultyHard') },
+                { key: 'easy', label: t('mathRace.difficultyEasy') },
+                { key: 'medium', label: t('mathRace.difficultyMedium') },
+                { key: 'hard', label: t('mathRace.difficultyHard') },
               ].map(d => (
                 <button
                   key={d.key}
@@ -86,7 +86,7 @@ export const WaitingPhase: React.FC<WaitingPhaseProps> = ({
               disabled={players.length < 2}
             >
               <Play size={18} fill="currentColor" className="mr-2 inline-block mb-1" />
-              {t('mathrace.startGame')}
+              {t('mathRace.startGame')}
             </GiantButton>
             {players.length < 2 && (
               <p className="text-center text-[10px] font-black uppercase tracking-widest text-red-400 bg-red-950/50 border border-red-500/30 p-2.5 rounded-xl mt-3">
@@ -97,7 +97,7 @@ export const WaitingPhase: React.FC<WaitingPhaseProps> = ({
         ) : (
           <div className="flex flex-col items-center gap-4 mt-8">
             <div className="w-8 h-8 border-4 border-slate-800 border-t-purple-500 rounded-full animate-spin shadow-[0_0_15px_rgba(168,85,247,0.5)]" />
-            <span className="text-[11px] font-black uppercase tracking-widest text-slate-500 animate-pulse">{t('mathrace.waitingHost')}</span>
+            <span className="text-[11px] font-black uppercase tracking-widest text-slate-500 animate-pulse">{t('mathRace.waitingHost')}</span>
           </div>
         )}
     </>

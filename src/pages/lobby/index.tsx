@@ -9,6 +9,7 @@ import { Scoreboard } from '@/components/features';
 import PersonalStats from '@/components/features/PersonalStats';
 import { ConnectionIndicator } from '@/components/core';
 import { saveSession, clearSession } from '@/components/core/ReconnectBanner';
+import { safeGetItem } from '@/utils/safeStorage';
 import { EpicPopup } from '@/components/ui';
 import SmartTutorialOverlay, { TutorialStep } from '@/components/features/SmartTutorialOverlay';
 import { useGame } from '@/contexts/GameContext';
@@ -20,7 +21,7 @@ import GameSelector, { allGames } from './GameSelector';
 const Lobby: React.FC = () => {
   const { roomId } = useParams<{ roomId: string }>();
   const navigate = useNavigate();
-  const { roomData, userNickname, isHost, isLoading, setRoomId, setUserNickname } = useGame();
+  const { roomData, userNickname, isHost, isLoading, roomMissing, setRoomId, setUserNickname } = useGame();
   const { vibrateLight, vibrateMedium, vibrateHeavy, vibrateSuccess } = useHaptics();
   
   const [selectedGame, setSelectedGame] = useState('drinking');
@@ -31,6 +32,8 @@ const Lobby: React.FC = () => {
 
   const leavingRef = useRef(false);
   const startingRef = useRef(false);
+  const startingNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startingHandledRef = useRef(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showHostPromotedToast = useHostPromotedToast();
 
@@ -39,7 +42,7 @@ const Lobby: React.FC = () => {
     setRoomId(roomId || null);
   }, [roomId, setRoomId]);
 
-  const effectiveNickname = userNickname || localStorage.getItem('nickname');
+  const effectiveNickname = userNickname || safeGetItem('nickname');
 
   useEffect(() => {
     if (!userNickname && effectiveNickname) {
@@ -62,11 +65,14 @@ const Lobby: React.FC = () => {
   useEffect(() => {
     if (leavingRef.current) return;
     
-    if (!roomData && !isLoading && roomId) {
+    // Bounce only when the live subscription has PROVEN the room absent —
+    // `roomData === null` alone also covers "subscribed, first snapshot still
+    // in flight", and treating that as missing ejected players mid-join.
+    if (!roomData && roomMissing && roomId) {
       navigate('/');
       return;
     }
-    
+
     if (roomData) {
       if (userNickname && roomData.players) {
         const playerKeys = Object.keys(roomData.players);
@@ -80,10 +86,16 @@ const Lobby: React.FC = () => {
       
       if (roomData.status === 'playing' || roomData.status === 'finished') {
         if (!isHost) {
-          if (!startingPopup) {
+          // Show the "Game Start" popup once, then hop into the game. A ref
+          // gates this because roomData echoes re-run the effect before any
+          // setState lands — the old state-based gate stacked several 1.5s
+          // navigation timers and vibration bursts per echo.
+          if (!startingHandledRef.current) {
+            startingHandledRef.current = true;
             setTimeout(() => setStartingPopup(true), 0);
             vibrateSuccess();
-            setTimeout(() => {
+            startingNavTimerRef.current = setTimeout(() => {
+              startingNavTimerRef.current = null;
               navigate(`/game/${roomId}`);
             }, 1500);
           }
@@ -92,7 +104,11 @@ const Lobby: React.FC = () => {
         }
       }
     }
-  }, [roomData, isLoading, roomId, navigate, userNickname, isHost, startingPopup, vibrateSuccess]);
+  }, [roomData, isLoading, roomId, navigate, userNickname, isHost, vibrateSuccess]);
+
+  useEffect(() => () => {
+    if (startingNavTimerRef.current) clearTimeout(startingNavTimerRef.current);
+  }, []);
 
   const handleStartGame = async () => {
     if (!isHost || startingRef.current) return;
@@ -116,11 +132,14 @@ const Lobby: React.FC = () => {
 
   const handleLeaveRoom = async () => {
     leavingRef.current = true;
-    clearSession();
     vibrateMedium();
     try {
       if (isHost) await remove(ref(db, `rooms/${roomId}`));
       else if (userNickname) await remove(ref(db, `rooms/${roomId}/players/${userNickname}`));
+      // Clear the session only once the seat is really gone — clearing before
+      // the write meant a failed remove left us in the room with no way to
+      // reconnect.
+      clearSession();
       navigate('/');
     } catch {
       leavingRef.current = false;
@@ -140,7 +159,9 @@ const Lobby: React.FC = () => {
   const copyRoomCode = () => {
     if (!roomId) return;
     vibrateLight();
-    navigator.clipboard.writeText(roomId);
+    // Clipboard can reject (insecure context / permission denied) — don't let
+    // that become an unhandled rejection.
+    navigator.clipboard.writeText(roomId).catch(() => {});
     setCopied(true);
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
@@ -233,12 +254,15 @@ const Lobby: React.FC = () => {
       />
 
       {isHost ? (
+        /* Gate the min-players check on seats actually connected — offline
+           ghosts linger up to 10 min and used to let the host start a
+           4-player game with only 2 people present. */
         <GameSelector
           selectedGame={selectedGame}
           setSelectedGame={setSelectedGame}
           setShowTutorial={setShowTutorial}
           handleStartGame={handleStartGame}
-          playersCount={playersList.length}
+          playersCount={playersList.filter((p) => p.online !== false).length}
           vibrateLight={vibrateLight}
         />
       ) : (

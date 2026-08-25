@@ -1,7 +1,7 @@
 import React from 'react';
 import { Users, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { getAvatarUrl, getRandomGradient } from '@/utils/avatars';
+import { getAvatarUrl, AVATAR_GRADIENTS } from '@/utils/avatars';
 
 interface Player {
   key: string;
@@ -11,6 +11,15 @@ interface Player {
   avatar?: string;
   avatarColor?: string;
 }
+
+// Deterministic gradient for legacy seats with no saved color. getRandomGradient()
+// here re-randomized on every render, so those avatars changed color each time
+// any roomData echo landed.
+const stableGradient = (key: string) => {
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  return AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length];
+};
 
 interface PlayerListProps {
   playersList: Player[];
@@ -47,7 +56,7 @@ const PlayerList: React.FC<PlayerListProps> = ({ playersList, userNickname, isHo
             >
               <div 
                 className="w-14 h-14 rounded-2xl flex-center shadow-md border-2 border-white/20 overflow-hidden"
-                style={{ background: p.avatarColor || getRandomGradient() }}
+                style={{ background: p.avatarColor || stableGradient(p.key) }}
               >
                 <img src={getAvatarUrl(p.avatar)} alt={p.name} className="w-[120%] h-[120%] object-cover mt-[20%]" style={{ imageRendering: 'pixelated' }} />
               </div>

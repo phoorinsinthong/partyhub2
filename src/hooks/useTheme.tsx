@@ -14,7 +14,9 @@ export const useTheme = () => useContext(ThemeContext);
 
 export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [isDark, setIsDark] = useState(() => {
-    const saved = localStorage.getItem('theme');
+    // Blocked-storage browsers throw on any touch — fall back to system pref.
+    let saved: string | null = null;
+    try { saved = localStorage.getItem('theme'); } catch { /* ignore */ }
     if (saved) return saved === 'dark';
     // Respect system preference
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
@@ -29,7 +31,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       root.classList.remove('dark');
       root.setAttribute('data-theme', 'light');
     }
-    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch { /* ignore */ }
 
     // Update meta theme-color
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -40,7 +42,9 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const handler = (e: MediaQueryListEvent) => {
-      if (!localStorage.getItem('theme')) setIsDark(e.matches);
+      let saved: string | null = null;
+      try { saved = localStorage.getItem('theme'); } catch { /* ignore */ }
+      if (!saved) setIsDark(e.matches);
     };
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);

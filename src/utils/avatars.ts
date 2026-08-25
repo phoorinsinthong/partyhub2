@@ -30,16 +30,24 @@ export const getRandomGradient = () => {
 };
 
 export const saveAvatar = (seed: string, gradient: string) => {
-  localStorage.setItem('avatarSeed', seed);
-  localStorage.setItem('avatarGradient', gradient);
-  // Backwards compatibility with old system so it doesn't break everything instantly
-  localStorage.setItem('avatar', seed); 
+  try {
+    localStorage.setItem('avatarSeed', seed);
+    localStorage.setItem('avatarGradient', gradient);
+    // Backwards compatibility with old system so it doesn't break everything instantly
+    localStorage.setItem('avatar', seed);
+  } catch { /* storage blocked — avatar just won't persist */ }
 };
 
 export const loadAvatar = () => {
-  const seed = localStorage.getItem('avatarSeed') || localStorage.getItem('avatar');
-  return {
-    seed: seed || null,
-    gradient: localStorage.getItem('avatarGradient') || '',
-  };
+  try {
+    const seed = localStorage.getItem('avatarSeed') || localStorage.getItem('avatar');
+    return {
+      seed: seed || null,
+      gradient: localStorage.getItem('avatarGradient') || '',
+    };
+  } catch {
+    // Browsers with storage fully blocked throw on any touch — degrade to a
+    // fresh random avatar instead of white-screening during module init.
+    return { seed: null, gradient: '' };
+  }
 };

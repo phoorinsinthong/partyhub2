@@ -1,4 +1,5 @@
 import React, { ReactNode } from 'react';
+import { safeRemoveItem } from '@/utils/safeStorage';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -71,12 +72,17 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
             </div>
           )}
           <button
-            onClick={() => { 
+            onClick={() => {
               if (this.props.onReset) {
                 this.props.onReset();
               } else {
-                localStorage.removeItem('partyhub_session'); 
-                window.location.reload(); 
+                // Clear every recovery key, not just partyhub_session —
+                // useSessionRecovery restores lastPath/lastRoomId on boot, so
+                // leaving them behind reloads straight back into the crash.
+                ['partyhub_session', 'lastRoomId', 'lastPath', 'lastActiveTime'].forEach((k) =>
+                  safeRemoveItem(k)
+                );
+                window.location.reload();
               }
             }}
             style={{
@@ -93,6 +99,30 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
             }}
           >
             🔄 รีเฟรชหน้า
+          </button>
+          <button
+            onClick={() => {
+              ['partyhub_session', 'lastRoomId', 'lastPath', 'lastActiveTime'].forEach((k) =>
+                safeRemoveItem(k)
+              );
+              // Escape hatch: boot clean at home even if the refresh above
+              // crashes again on the same route.
+              window.location.hash = '#/';
+              window.location.reload();
+            }}
+            style={{
+              padding: '10px 22px',
+              borderRadius: '14px',
+              border: '1px solid rgba(148,163,184,0.4)',
+              background: 'transparent',
+              color: '#94a3b8',
+              fontWeight: 700,
+              fontSize: '14px',
+              fontFamily: "'Nunito', sans-serif",
+              cursor: 'pointer',
+            }}
+          >
+            🏠 กลับหน้าแรก
           </button>
         </div>
       );

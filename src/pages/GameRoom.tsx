@@ -12,6 +12,7 @@ import { saveSession, clearSession } from '@/components/core/ReconnectBanner';
 import { GAME_NAMES, GAME_ICONS } from '@/utils/gameData';
 import { fireConfetti } from '@/utils/confetti';
 import { GAME_COMPONENTS } from '@/utils/gameRegistry';
+import { safeGetItem } from '@/utils/safeStorage';
 import { useGame } from '@/contexts/GameContext';
 import { ErrorBoundary } from '@/components/core';
 
@@ -56,7 +57,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({ message, onConfirm, onCance
 const GameRoom: React.FC = () => {
   const { roomId } = useParams<{ roomId: string }>();
   const navigate = useNavigate();
-  const { roomData, userNickname, isHost, isLoading, setRoomId, setUserNickname } = useGame();
+  const { roomData, userNickname, isHost, isLoading, roomMissing, setRoomId, setUserNickname } = useGame();
   
   const [restartingOverlay, setRestartingOverlay] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{ message: string; onConfirm: () => void } | null>(null);
@@ -70,7 +71,7 @@ const GameRoom: React.FC = () => {
     setRoomId(roomId || null);
   }, [roomId, setRoomId]);
 
-  const effectiveNickname = userNickname || localStorage.getItem('nickname');
+  const effectiveNickname = userNickname || safeGetItem('nickname');
 
   useEffect(() => {
     if (!userNickname && effectiveNickname) {
@@ -89,9 +90,11 @@ const GameRoom: React.FC = () => {
     if (roomId && effectiveNickname) saveSession(roomId, effectiveNickname);
   }, [roomId, effectiveNickname]);
 
-  // Handle navigation and session cleanup based on room state
+  // Handle navigation and session cleanup based on room state. Same rule as
+  // the lobby: bounce only once roomMissing proves absence — a null roomData
+  // here is usually just the first snapshot still in flight.
   useEffect(() => {
-    if (!roomData && !isLoading && roomId) {
+    if (!roomData && roomMissing && roomId) {
       clearSession();
       navigate('/');
       return;
@@ -164,8 +167,10 @@ const GameRoom: React.FC = () => {
       onConfirm: async () => {
         setConfirmAction(null);
         try {
-          clearSession();
           await remove(ref(db, `rooms/${roomId}/players/${userNickname}`));
+          // Clear only after the seat is really gone — clearing first meant a
+          // failed remove left us in the room with no reconnect option.
+          clearSession();
           navigate('/');
         } catch {
           showActionError('เกิดข้อผิดพลาด ลองอีกครั้ง');
@@ -318,7 +323,10 @@ const GameRoom: React.FC = () => {
       </div>
 
       <div className="flex-1 flex flex-col min-h-0 relative">
-        <ErrorBoundary 
+        {/* Keyed by game id: without it a tripped boundary stays tripped
+            forever, so "เลือกเกมอื่น" swaps the game but still shows the error. */}
+        <ErrorBoundary
+          key={roomData.currentGame}
           fallback={
             <div className="bg-slate-900/80 border border-red-500/30 rounded-3xl p-8 flex flex-col items-center justify-center text-center m-4 shadow-xl">
               <span className="text-5xl mb-4">💥</span>

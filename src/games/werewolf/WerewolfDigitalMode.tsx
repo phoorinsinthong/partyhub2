@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Moon, Sun, Users, Eye, Skull, CheckCircle2, Shield, Heart, LogOut, Info } from 'lucide-react';
 import { useGame } from '@/contexts/GameContext';
@@ -8,7 +8,7 @@ import { useWerewolfActions } from './useWerewolfActions';
 import { WerewolfRoleReveal } from './WerewolfRoleReveal';
 import { StarsBackground, AmbientMist } from './WerewolfVFX';
 import { ROLES, VOICE_SCRIPTS } from './werewolfData';
-import { WOLF_ROLES, resolveNightActions } from './werewolfLogic';
+import { WOLF_ROLES, resolveNightActions, nightActionKey } from './werewolfLogic';
 import { NeonCard } from '@/components/ui';
 import { GiantButton } from '@/components/ui';
 import { TimerDisplay } from '@/components/game-ui';
@@ -21,9 +21,27 @@ export const WerewolfDigitalMode: React.FC = () => {
   const { requestLeave } = useGameLeave(roomId || '', userNickname || '');
   const { wwData, phase, isGM, myIsAlive, myRole, myPlayerData, dayCount, activeScriptIndex, setActiveScriptIndex, safeUpdate, setShowRoleReveal } = useWerewolf();
   const { 
-    togglePlayerAlive, updatePlayerRole, clearSeerResults, resolveNightToDay, gmSubmitForRole, submitNightAction, 
-    announceWinner, resetToLobby, startNextNight, startVotingPhase, castVote, resolveVotes, gmSkipVote 
+    togglePlayerAlive, updatePlayerRole, clearSeerResults, resolveNightToDay, gmSubmitForRole, submitNightAction,
+    announceWinner, resetToLobby, startNextNight, startVotingPhase, castVote, resolveVotes, gmSkipVote, resolveHunterRevenge
   } = useWerewolfActions();
+
+  const [timeLeft, setTimeLeft] = useState(0);
+
+  // Count down the phase timer client-side from the host-written timerEnd
+  // (previously this rendered a permanent 00:00).
+  useEffect(() => {
+    const end = wwData.timerEnd;
+    const apply = () => setTimeLeft(end ? Math.max(0, Math.round((end - Date.now()) / 1000)) : 0);
+    const t = setTimeout(apply, 0);
+    const id = setInterval(apply, 1000);
+    return () => { clearTimeout(t); clearInterval(id); };
+  }, [wwData.timerEnd]);
+
+  // The hunter was killed and gets to drag someone along (previously never surfaced).
+  const hunterPendingName = typeof wwData.hunterPending === 'string'
+    && wwData.players?.[wwData.hunterPending]?.role === 'hunter'
+    ? wwData.hunterPending
+    : null;
   
   const [errorMsg, setErrorMsg] = useState('');
   const [selectedTarget, setSelectedTarget] = useState<string | null>(null);
@@ -34,7 +52,6 @@ export const WerewolfDigitalMode: React.FC = () => {
   const roleInfo = ROLES[myRole];
   
   const phaseLabel = phase === 'night' ? `🌙 คืนที่ ${dayCount}` : phase === 'day' ? `☀️ กลางวันที่ ${dayCount}` : phase === 'voting' ? '🗳️ ถึงเวลาโหวต!' : '🎭 รอเริ่มรอบ';
-  const timeLeft = 0; // timer logic should be in a hook
 
   const renderErrorToast = () => errorMsg ? (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-4 py-2 rounded-2xl font-bold text-sm shadow-xl animate-fade-in">
@@ -57,7 +74,7 @@ export const WerewolfDigitalMode: React.FC = () => {
           <div>
             <p className="font-display font-black text-xl text-white uppercase tracking-widest leading-none">{phaseLabel}</p>
           </div>
-          {wwData.timerEnd && (
+          {wwData.timerEnd && timeLeft > 0 && (
             <div className="ml-2">
               <TimerDisplay timeLeft={timeLeft} />
             </div>
@@ -120,6 +137,32 @@ export const WerewolfDigitalMode: React.FC = () => {
             })}
           </div>
 
+          {/* Hunter revenge: the dead hunter gets to take someone along */}
+          {hunterPendingName && (
+            <div className="space-y-2 border-t border-slate-700 pt-4">
+              <p className="text-[10px] font-black text-orange-400 uppercase tracking-widest flex items-center gap-2">🔫 พรานป่า ({hunterPendingName}) เพิ่งเสียชีวิต — เลือกเป้าที่จะลั่นทริกเกอร์</p>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(wwPlayers)
+                  .filter(([name, p]: [string, any]) => p.isAlive && p.role !== 'gm' && name !== hunterPendingName)
+                  .map(([name]) => (
+                    <button
+                      key={name}
+                      onClick={() => resolveHunterRevenge(name)}
+                      className="px-3 py-1.5 rounded-lg text-[10px] font-bold border border-orange-500/40 bg-orange-500/10 text-orange-300 active:scale-95 transition-all"
+                    >
+                      {name}
+                    </button>
+                  ))}
+              </div>
+              <button
+                onClick={() => safeUpdate(`rooms/${roomId}/gameData/wwData`, { hunterPending: null })}
+                className="text-[10px] text-slate-400 underline hover:text-white"
+              >
+                ข้าม (ไม่ยิงใคร)
+              </button>
+            </div>
+          )}
+
           {/* Night Controls */}
           {phase === 'night' && (
             <div className="space-y-4 border-t border-slate-700 pt-4">
@@ -136,33 +179,50 @@ export const WerewolfDigitalMode: React.FC = () => {
                     })
                 ));
 
-                // Collapse alive wolf roles into one "werewolf" action key
-                const wolfPresent = activeRoles.some(r => WOLF_ROLES.includes(r));
-                const nonWolfRoles = activeRoles.filter(r => !WOLF_ROLES.includes(r));
-                const actionKeys = wolfPresent ? ['werewolf', ...nonWolfRoles] : nonWolfRoles;
+                // Collapse alive wolf roles into the pack's single "werewolf"
+                // kill slot (mystic_wolf keeps its own inspect slot), then split
+                // the witch into her two potions — each hidden once used.
+                const potions = wwData.witchPotions || {};
+                const expanded: string[] = [];
+                for (const r of activeRoles) {
+                  if (r === 'witch') {
+                    if (!potions.healUsed) expanded.push('witch_heal');
+                    if (!potions.poisonUsed) expanded.push('witch_poison');
+                  } else {
+                    expanded.push(nightActionKey(r as string));
+                  }
+                }
+                const actionKeys = Array.from(new Set(expanded));
+
+                // Storage base for each action key's Target/Done flags
+                const baseOf = (k: string) =>
+                  k === 'witch_heal' ? 'witchHeal' : k === 'witch_poison' ? 'witchPoison' : nightActionKey(k);
 
                 // Alive non-GM players as target options
                 const targets = Object.entries(wwPlayers).filter(([, p]: [string, any]) => p.isAlive && p.role !== 'gm');
 
                 return actionKeys.map(actionKey => {
-                  const cfg = ROLES[actionKey] || ROLES.villager;
-                  const isDone = !!nightActions[`${actionKey}TargetDone`];
-                  const chosenTarget = nightActions[`${actionKey}Target`];
+                  const isWitchPotion = actionKey === 'witch_heal' || actionKey === 'witch_poison';
+                  const cfg = ROLES[isWitchPotion ? 'witch' : actionKey] || ROLES.villager;
+                  const base = baseOf(actionKey);
+                  const isDone = !!nightActions[`${base}TargetDone`];
+                  const chosenTarget = nightActions[`${base}Target`];
 
                   // Label & color per action type
                   let actionLabel = 'เลือกเป้าหมาย';
                   const doneLabel = `→ ${chosenTarget === 'skip' ? 'ข้าม' : chosenTarget}`;
                   let cardBorder = 'border-indigo-500/30';
                   let cardBg = 'bg-indigo-500/5';
-                  if (WOLF_ROLES.includes(actionKey)) { actionLabel = '🔪 ฆ่า'; cardBorder = 'border-red-500/30'; cardBg = 'bg-red-500/5'; }
+                  if (actionKey === 'werewolf') { actionLabel = '🔪 ฆ่า'; cardBorder = 'border-red-500/30'; cardBg = 'bg-red-500/5'; }
                   else if (actionKey === 'bodyguard') { actionLabel = '🛡️ ปกป้อง'; cardBorder = 'border-neon-green/30'; cardBg = 'bg-neon-green/5'; }
                   else if (['seer', 'apprentice_seer', 'mystic_wolf', 'aura_seer'].includes(actionKey)) { actionLabel = '🔮 ส่อง'; cardBorder = 'border-purple-500/30'; cardBg = 'bg-purple-500/5'; }
+                  else if (isWitchPotion) { actionLabel = actionKey === 'witch_heal' ? '🧪 ใช้ยาชุบชีวิต' : '☠️ ใช้ยาพิษ'; cardBorder = 'border-fuchsia-500/30'; cardBg = 'bg-fuchsia-500/5'; }
 
                   return (
                     <div key={actionKey} className={`rounded-xl p-3 border ${cardBorder} ${cardBg}`}>
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-[11px] font-black uppercase tracking-widest" style={{ color: cfg.color }}>
-                          {cfg.icon} {WOLF_ROLES.includes(actionKey) ? 'หมาป่า' : cfg.name} — {actionLabel}
+                          {cfg.icon} {actionKey === 'werewolf' ? 'หมาป่า' : isWitchPotion ? 'แม่มด' : cfg.name} — {actionLabel}
                         </span>
                         {isDone && (
                           <span className="text-[10px] font-black text-neon-green bg-neon-green/10 px-2 py-0.5 rounded-full border border-neon-green/20">✅ {doneLabel}</span>
@@ -191,8 +251,8 @@ export const WerewolfDigitalMode: React.FC = () => {
                           className="text-[10px] text-slate-400 underline hover:text-white"
                           onClick={async () => {
                             await safeUpdate(`rooms/${roomId}/gameData/wwData`, {
-                              [`nightActions/${actionKey}Target`]: null,
-                              [`nightActions/${actionKey}TargetDone`]: null,
+                              [`nightActions/${base}Target`]: null,
+                              [`nightActions/${base}TargetDone`]: null,
                             });
                           }}
                         >
@@ -204,29 +264,67 @@ export const WerewolfDigitalMode: React.FC = () => {
                 });
               })()}
 
-              {/* Night summary: killed / protected / seen */}
+              {/* Night analysis: who resolveNightActions says dies, with confirm buttons */}
+              {(() => {
+                const result = resolveNightActions(nightActions, {
+                  players: wwPlayers,
+                  lovers: wwData.lovers,
+                  hunterPending: null,
+                });
+                if (!result.finalEliminated || result.finalEliminated.length === 0) return null;
+                return (
+                  <div className="p-3 bg-red-500/20 rounded-xl border border-red-500/40">
+                    <p className="text-[10px] font-black text-red-400 uppercase mb-2">💡 ระบบวิเคราะห์ผู้ตาย:</p>
+                    {(result.finalEliminated as string[]).map(name => (
+                      <div key={name} className="flex justify-between items-center mb-2 last:mb-0">
+                        <span className="text-[12px] font-bold text-white">{name}</span>
+                        <button
+                          onClick={() => togglePlayerAlive(name, false)}
+                          className="px-3 py-1 bg-red-500 text-white font-black text-[10px] rounded-lg shadow-sm active:scale-95"
+                        >
+                          ยืนยันการตาย
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+
+              {/* Night summary: killed / protected / healed / poisoned / seen */}
               {(() => {
                 const killed = nightActions['werewolfTarget'];
                 const protected_ = nightActions['bodyguardTarget'];
+                const healTarget = nightActions['witchHealTarget'];
+                const poisonTarget = nightActions['witchPoisonTarget'];
                 const seen = nightActions['seerTarget'] || nightActions['apprentice_seerTarget'] || nightActions['mystic_wolfTarget'] || nightActions['aura_seerTarget'];
+                const seenMode = nightActions['aura_seerTarget'] ? 'aura' : 'wolf';
                 const seenRole = seen && seen !== 'skip' ? wwData.players?.[seen]?.role : null;
                 const isWolf = seenRole ? (WOLF_ROLES.includes(seenRole) && seenRole !== 'wolf_man') || seenRole === 'lycan' : false;
+                const isSpecial = !!seenRole && seenRole !== 'villager';
 
-                if (!killed && !protected_ && !seen) return null;
+                if (!killed && !protected_ && !healTarget && !poisonTarget && !seen) return null;
                 return (
                   <div className="bg-slate-900/50 rounded-xl p-4 space-y-2 border border-slate-700">
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">สรุปคืนนี้ (มองเห็นแค่ GM)</p>
                     {killed && killed !== 'skip' && (
                       <p className="text-xs font-bold text-red-500">🔪 หมาป่าฆ่า: <span className="text-white">{killed}</span>
-                        {protected_ === killed && <span className="text-neon-green ml-2">→ ถูกปกป้อง! รอด</span>}
+                        {(protected_ === killed || healTarget === killed) && <span className="text-neon-green ml-2">→ ได้รับการช่วยเหลือ! รอด</span>}
                       </p>
                     )}
                     {protected_ && protected_ !== 'skip' && (
                       <p className="text-xs font-bold text-neon-green">🛡️ บอดี้การ์ดปกป้อง: <span className="text-white">{protected_}</span></p>
                     )}
+                    {healTarget && healTarget !== 'skip' && (
+                      <p className="text-xs font-bold text-fuchsia-400">🧪 แม่มดชุบชีวิต: <span className="text-white">{healTarget}</span></p>
+                    )}
+                    {poisonTarget && poisonTarget !== 'skip' && (
+                      <p className="text-xs font-bold text-fuchsia-400">☠️ แม่มดวางยาพิษ: <span className="text-white">{poisonTarget}</span></p>
+                    )}
                     {seen && seen !== 'skip' && seenRole && (
-                      <p className={`text-xs font-bold ${isWolf ? 'text-red-500' : 'text-neon-green'}`}>
-                        🔮 ส่อง: <span className="text-white">{seen}</span> = {isWolf ? '🐺 หมาป่า' : '✅ ไม่ใช่หมาป่า'} ({ROLES[seenRole]?.name || seenRole})
+                      <p className={`text-xs font-bold ${(seenMode === 'aura' ? isSpecial : isWolf) ? 'text-red-500' : 'text-neon-green'}`}>
+                        🔮 ส่อง: <span className="text-white">{seen}</span> = {seenMode === 'aura'
+                          ? (isSpecial ? '✨ มีบทบาทพิเศษ' : '🏘️ บทบาทธรรมดา')
+                          : (isWolf ? '🐺 หมาป่า' : '✅ ไม่ใช่หมาป่า')} ({ROLES[seenRole]?.name || seenRole})
                       </p>
                     )}
                   </div>
@@ -319,17 +417,22 @@ export const WerewolfDigitalMode: React.FC = () => {
           )}
 
           {/* Seer Result */}
-          {userNickname && ['seer', 'apprentice_seer', 'mystic_wolf', 'aura_seer'].includes(myRole) && wwData.privateData?.[userNickname]?.seerResult && (
-            <NeonCard color={wwData.privateData[userNickname].seerResult.isWolf ? 'pink' : 'blue'} className={`p-4 text-center ${wwData.privateData[userNickname].seerResult.isWolf ? 'bg-red-500/10' : 'bg-indigo-500/10'}`}>
-              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 flex-center gap-2"><Eye size={14} /> ผลการส่อง</p>
-              <p className="font-bold text-sm">
-                <span className="text-white">{wwData.privateData[userNickname].seerResult.targetName}</span> คือ{' '}
-                <span className={`font-black uppercase tracking-widest px-2 py-0.5 rounded-lg text-[11px] ${wwData.privateData[userNickname].seerResult.isWolf ? 'text-red-500 bg-red-500/20' : 'text-neon-green bg-neon-green/20'}`}>
-                  {wwData.privateData[userNickname].seerResult.isWolf ? '🐺 หมาป่า!' : '✅ ไม่ใช่หมาป่า'}
-                </span>
-              </p>
-            </NeonCard>
-          )}
+          {userNickname && ['seer', 'apprentice_seer', 'mystic_wolf', 'aura_seer'].includes(myRole) && wwData.privateData?.[userNickname]?.seerResult && (() => {
+            const res = wwData.privateData[userNickname].seerResult;
+            const isAura = res.mode === 'aura' || (res.mode == null && myRole === 'aura_seer');
+            const positive = isAura ? !!res.isSpecial : !!res.isWolf;
+            return (
+              <NeonCard color={positive ? 'pink' : 'blue'} className={`p-4 text-center ${positive ? 'bg-red-500/10' : 'bg-indigo-500/10'}`}>
+                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 flex-center gap-2"><Eye size={14} /> ผลการส่อง</p>
+                <p className="font-bold text-sm">
+                  <span className="text-white">{res.targetName}</span> คือ{' '}
+                  <span className={`font-black uppercase tracking-widest px-2 py-0.5 rounded-lg text-[11px] ${positive ? 'text-red-500 bg-red-500/20' : 'text-neon-green bg-neon-green/20'}`}>
+                    {isAura ? (positive ? '✨ มีบทบาทพิเศษ!' : '🏘️ บทบาทธรรมดา') : (positive ? '🐺 หมาป่า!' : '✅ ไม่ใช่หมาป่า')}
+                  </span>
+                </p>
+              </NeonCard>
+            );
+          })()}
 
           {/* Night: Action Panel */}
           {phase === 'night' && myIsAlive && (
@@ -345,7 +448,9 @@ export const WerewolfDigitalMode: React.FC = () => {
                   );
                 }
 
-                const isDone = !!nightActions[`${myRole}TargetDone`];
+                // Wolf variants share the pack's slot so their panel closes as
+                // soon as the pack kill is recorded by anyone/GM.
+                const isDone = !!nightActions[`${nightActionKey(myRole)}TargetDone`];
                 if (isDone) {
                   return (
                     <div className="text-center p-4">
@@ -354,6 +459,64 @@ export const WerewolfDigitalMode: React.FC = () => {
                       </div>
                       <p className="text-neon-green font-black uppercase tracking-widest text-sm drop-shadow-[0_0_10px_rgba(0,255,0,0.5)]">ส่งการกระทำแล้ว</p>
                       <p className="text-[10px] text-slate-400 mt-2">รอ GM ประกาศผล</p>
+                    </div>
+                  );
+                }
+
+                // The witch has two separate one-shot potions, each with its own picker.
+                if (myRole === 'witch') {
+                  const potions = wwData.witchPotions || {};
+                  const healUsed = !!potions.healUsed || !!nightActions['witchHealTargetDone'];
+                  const poisonUsed = !!potions.poisonUsed || !!nightActions['witchPoisonTargetDone'];
+                  const aliveTargets = Object.entries(wwPlayers).filter(([, p]: [string, any]) => p.isAlive && p.role !== 'gm');
+
+                  if (healUsed && poisonUsed) {
+                    return (
+                      <div className="text-center p-4">
+                        <div className="w-16 h-16 mx-auto bg-neon-green/20 rounded-full flex-center mb-4 border border-neon-green/50">
+                          <CheckCircle2 size={32} className="text-neon-green" />
+                        </div>
+                        <p className="text-neon-green font-black uppercase tracking-widest text-sm">ส่งการกระทำแล้ว</p>
+                        <p className="text-[10px] text-slate-400 mt-2">รอ GM ประกาศผล</p>
+                      </div>
+                    );
+                  }
+
+                  const potionSection = (kind: 'heal' | 'poison', title: string, done: boolean) => (
+                    <div className={`space-y-2 rounded-xl border p-3 ${done ? 'border-slate-700 opacity-60' : 'border-fuchsia-500/30 bg-fuchsia-500/5'}`}>
+                      <p className="text-[11px] font-black text-fuchsia-300 uppercase tracking-widest">{title}</p>
+                      {done ? (
+                        <p className="text-neon-green font-bold text-xs">✅ ตัดสินใจแล้วคืนนี้</p>
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap gap-2">
+                            {aliveTargets.map(([name]) => (
+                              <button
+                                key={name}
+                                onClick={() => submitNightAction('witch', name, { kind })}
+                                className="px-3 py-1.5 rounded-lg text-[10px] font-bold border border-slate-600 bg-slate-900 text-white active:scale-95"
+                              >
+                                {name}
+                              </button>
+                            ))}
+                            <button
+                              onClick={() => submitNightAction('witch', 'skip', { kind })}
+                              className="px-3 py-1.5 rounded-lg text-[10px] font-bold border border-slate-700 bg-slate-900/60 text-slate-400 active:scale-95"
+                            >
+                              เก็บไว้ (ไม่ใช้)
+                            </button>
+                          </div>
+                          <p className="text-[9px] text-slate-500">ยามีแค่ขวดเดียวตลอดเกม — ใช้ผิดคือหมดไปเลย</p>
+                        </>
+                      )}
+                    </div>
+                  );
+
+                  return (
+                    <div className="space-y-4">
+                      <p className="text-[11px] font-black text-indigo-300 uppercase tracking-widest flex items-center gap-2">🧹 ถึงตาคุณแล้ว — เลือกใช้ยา:</p>
+                      {!healUsed && potionSection('heal', '🧪 ยาชุบชีวิต (ช่วยคนที่ถูกหมาป่าฆ่า)', healUsed)}
+                      {!poisonUsed && potionSection('poison', '☠️ ยาพิษ (ฆ่า 1 คน)', poisonUsed)}
                     </div>
                   );
                 }
@@ -448,7 +611,9 @@ export const WerewolfDigitalMode: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2">
                   {Object.entries(wwPlayers).filter(([name, p]: [string, any]) => p.isAlive && p.role !== 'gm' && name !== userNickname).map(([name]) => {
                     const isSelected = myPlayerData?.vote === name;
-                    const voteCount = Object.values(wwPlayers).filter((p: any) => p.vote === name).length;
+                    // Weighted like resolveVotes does — the mayor's vote counts
+                    // as two, so this badge matches what the GM will approve.
+                    const voteCount = Object.values(wwPlayers).filter((p: any) => p.vote === name).reduce((acc: number, p: any) => acc + (p.role === 'mayor' ? 2 : 1), 0);
                     return (
                       <button
                         key={name}

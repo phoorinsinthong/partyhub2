@@ -15,10 +15,25 @@ export function useGameTimer(timerEnd: number | null, onExpire: (() => void) | n
   });
   const expiredRef = useRef(false);
   const onExpireRef = useRef(onExpire);
+  // Expiry reached while no callback existed (host migration gap); holds the
+  // timerEnd it belongs to so a stale pending can't fire into a new timer.
+  const pendingExpireRef = useRef<number | null>(null);
 
-  useEffect(() => { onExpireRef.current = onExpire; });
+  // Runs every render: refreshes the callback and delivers any deferred
+  // expiry the moment one appears.
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+    if (pendingExpireRef.current === null || !onExpire) return;
+    if (pendingExpireRef.current !== timerEnd) {
+      pendingExpireRef.current = null;
+      return;
+    }
+    pendingExpireRef.current = null;
+    onExpire();
+  });
 
   useEffect(() => {
+    pendingExpireRef.current = null;
     if (!timerEnd) {
       setTimeout(() => {
         setTimeLeft(0);
@@ -46,9 +61,16 @@ export function useGameTimer(timerEnd: number | null, onExpire: (() => void) | n
       });
 
       if (diff === 0 && !expiredRef.current) {
+        // Latch and stop polling as soon as the timer is dead. If onExpire
+        // isn't mounted yet (host migration gap) remember the expiry so it is
+        // delivered when a callback appears, instead of polling at 1Hz forever.
         expiredRef.current = true;
         clearInterval(interval);
-        onExpireRef.current?.();
+        if (!onExpireRef.current) {
+          pendingExpireRef.current = timerEnd;
+          return;
+        }
+        onExpireRef.current();
       }
     }, 1000);
 

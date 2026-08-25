@@ -10,7 +10,7 @@ import { ROLE_CATEGORIES, ROLES } from './werewolfData';
 export const WerewolfSetupPhase: React.FC = () => {
   const { t } = useTranslation();
   const { roomData, userNickname } = useGame();
-  const { wwData, gameMode, isGM, guestName, setGuestName, showDeckSetup, setShowDeckSetup, safeUpdate, updateRoom } = useWerewolf();
+  const { wwData, gameMode, isGM, guestName, setGuestName, showDeckSetup, setShowDeckSetup, safeUpdate, updateRoom, errorMsg, setErrorMsg } = useWerewolf();
   const roomId = useGame().roomId;
 
   const playerNames = Object.keys(roomData?.players || {});
@@ -22,9 +22,21 @@ export const WerewolfSetupPhase: React.FC = () => {
   const totalDeck = Object.values(deckCounts).reduce((a: any, b: any) => a + b, 0) as number;
 
   const addGuest = async () => {
-    if (!guestName.trim()) return;
+    const name = guestName.trim();
+    if (!name) return;
+    // A guest sharing a name with a joined player (or another guest) would
+    // collapse into one seat while still consuming a deck card — leaving the
+    // deal short a wolf. Reject duplicates up front.
+    const taken = [...connectedPlayers, ...guestNames].some(
+      n => n.trim().toLowerCase() === name.toLowerCase()
+    );
+    if (taken) {
+      setErrorMsg(`ชื่อ "${name}" ถูกใช้แล้ว กรุณาใช้ชื่ออื่น`);
+      setTimeout(() => setErrorMsg(''), 3000);
+      return;
+    }
     const guests = { ...(wwData.guests || {}) };
-    guests[guestName.trim()] = { role: 'villager', isAlive: true, isGuest: true };
+    guests[name] = { role: 'villager', isAlive: true, isGuest: true };
     await safeUpdate(`rooms/${roomId}/gameData/wwData/guests`, guests);
     setGuestName('');
   };
@@ -106,12 +118,26 @@ export const WerewolfSetupPhase: React.FC = () => {
         dayCount: 1,
         nightActions: {},
         nightTurn: null,
+        // Reset any per-round state carried over from a previous game
+        winnerTeam: null,
+        hunterPending: null,
+        lovers: null,
+        lastElimination: null,
+        lastSeerResult: null,
+        privateData: null,
+        timerEnd: null,
+        witchPotions: null,
       }
     });
   };
 
   return (
     <div className="flex flex-col gap-4 w-full animate-fade-in pb-20 relative z-10 px-2">
+      {errorMsg && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-4 py-2 rounded-2xl font-bold text-sm shadow-xl animate-fade-in">
+          {errorMsg}
+        </div>
+      )}
       <NeonCard color="amber" className="p-6 text-center">
         <div className="flex items-center justify-center mb-4">
           <div className="w-20 h-20 bg-amber-500/20 rounded-full flex items-center justify-center text-amber-500 border border-amber-500 shadow-[0_0_15px_rgba(251,191,36,0.3)]">

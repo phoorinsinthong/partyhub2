@@ -35,7 +35,19 @@ const TruthOrDare: React.FC = () => {
   const players = Object.keys(roomData?.players || {});
   const phase = gameData.phase || 'waiting';
   const currentTurnIndex = gameData.currentTurnIndex ?? 0;
-  const currentTarget = players[currentTurnIndex % players.length] || '';
+  // Rotate over the frozen playerOrder snapshot — indexing into the LIVE
+  // players array meant a join/leave shifted everyone's slot and stole or
+  // duplicated turns. Departed names in the snapshot are skipped forward.
+  const playerOrder: string[] = Array.isArray(gameData.playerOrder) && gameData.playerOrder.length > 0
+    ? gameData.playerOrder
+    : players;
+  let currentTarget = '';
+  if (playerOrder.length > 0) {
+    for (let step = 0; step < playerOrder.length; step++) {
+      const cand = playerOrder[(currentTurnIndex + step) % playerOrder.length];
+      if (roomData?.players?.[cand]) { currentTarget = cand; break; }
+    }
+  }
   const currentCard = gameData.currentCard || null;
   const cardType = gameData.cardType || '';
 
@@ -71,6 +83,8 @@ const TruthOrDare: React.FC = () => {
         phase: 'playing',
         currentCard: card,
         cardType: type,
+        // Freeze the turn order on first draw so later joins/leaves can't shift it.
+        ...(gameData.playerOrder ? {} : { playerOrder: players }),
       });
     } finally {
       drawingRef.current = false;

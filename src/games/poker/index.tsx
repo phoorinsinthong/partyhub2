@@ -1,10 +1,11 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { ref, update } from 'firebase/database';
 import { db } from '@/firebase';
 import { useGameLeave } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
 import { useGameUpdate } from '@/hooks';
 import { createDeck, shuffleDeck } from '@/utils/cards';
+import { evaluatePokerHand } from './pokerEvaluator';
 import { LeaveConfirmModal } from '@/components/ui';
 import { NeonCard } from '@/components/ui';
 import { SwipeableHand } from '@/components/ui/SwipeableHand';
@@ -25,8 +26,6 @@ const Poker: React.FC = () => {
 
   const gameData = roomData?.gameData || {};
 
-  if (!roomData) return null;
-
   // Derived variables
   const phase = gameData.phase || 'waiting'; // waiting, pre-flop, flop, turn, river, showdown
   const deck = gameData.deck || [];
@@ -38,6 +37,53 @@ const Poker: React.FC = () => {
   const playerNames = Object.keys(roomData?.players || {});
   const myData = playersData[userNickname!] || { hand: [], chips: 0, currentRoundBet: 0 };
   const callAmount = currentBet - myData.currentRoundBet;
+
+  // Award the pot at showdown. Nothing ever paid it out before, so chips
+  // leaked out of the economy every hand. The host settles once per hand;
+  // ties split the pot evenly (remainder one chip at a time).
+  const potAwardLatchRef = useRef(false);
+  // A failed write changes no deps, so the effect would never re-fire on its
+  // own — bumping this counter schedules the retry.
+  const [potAwardRetry, setPotAwardRetry] = useState(0);
+  useEffect(() => {
+    if (phase !== 'showdown') {
+      potAwardLatchRef.current = false;
+      return;
+    }
+    if (!isHost || potAwardLatchRef.current || pot <= 0) return;
+
+    // Only players still in the room can win — a departed player's stale
+    // seat would otherwise take down the whole pot.
+    const contenders = Object.entries(playersData).filter(
+      ([name, p]: [string, any]) =>
+        !!roomData?.players?.[name] && !p.folded && Array.isArray(p.hand) && p.hand.length >= 2
+    );
+    if (contenders.length === 0) return;
+
+    potAwardLatchRef.current = true;
+    const scored = (contenders as [string, any][])
+      .map(([name, p]) => ({ name, score: evaluatePokerHand(p.hand, communityCards).score }))
+      .sort((a, b) => b.score - a.score);
+    const bestScore = scored[0].score;
+    const winners = scored.filter((s) => s.score === bestScore).map((s) => s.name);
+
+    const share = Math.floor(pot / winners.length);
+    let remainder = pot - share * winners.length;
+    const updates: Record<string, any> = { pot: 0 };
+    winners.forEach((w) => {
+      updates[`players/${w}/chips`] = (playersData[w]?.chips || 0) + share + (remainder > 0 ? 1 : 0);
+      remainder -= 1;
+    });
+    // Un-latch and schedule a retry when the write fails.
+    safeUpdate(updates).then((ok) => {
+      if (!ok) {
+        potAwardLatchRef.current = false;
+        setPotAwardRetry((t) => t + 1);
+      }
+    });
+  }, [isHost, phase, pot, playersData, communityCards, roomData, safeUpdate, potAwardRetry]);
+
+  if (!roomData) return null;
 
   const renderErrorToast = () => {
     if (!errorMsg) return null;
@@ -54,45 +100,55 @@ const Poker: React.FC = () => {
   };
 
   const startGame = async () => {
-    if (!isHost) return;
+    if (!isHost || advancingRef.current) return;
+    advancingRef.current = true;
+    try {
+      // First time init chips
+      const playersInit: Record<string, any> = {};
+      const startChips = gameData.settings?.startingChips || localSettings.startingChips || STARTING_CHIPS;
 
-    // First time init chips
-    const playersInit: Record<string, any> = {};
-    const startChips = gameData.settings?.startingChips || localSettings.startingChips || STARTING_CHIPS;
+      playerNames.forEach((name) => {
+        const chips = playersData[name]?.chips !== undefined ? playersData[name].chips : startChips;
+        playersInit[name] = {
+          chips: chips, // Keep existing chips if playing next round
+          hand: [],
+          folded: chips <= 0, // Auto fold if out of chips
+          currentRoundBet: 0,
+          totalBet: 0,
+          hasActed: false,
+        };
+      });
 
-    playerNames.forEach((name) => {
-      const chips = playersData[name]?.chips !== undefined ? playersData[name].chips : startChips;
-      playersInit[name] = {
-        chips: chips, // Keep existing chips if playing next round
-        hand: [],
-        folded: chips <= 0, // Auto fold if out of chips
-        currentRoundBet: 0,
-        totalBet: 0,
-        hasActed: false,
-      };
-    });
+      const newDeck = shuffleDeck(createDeck());
 
-    const newDeck = shuffleDeck(createDeck());
+      // Deal 2 cards each
+      playerNames.forEach((name) => {
+        playersInit[name].hand = [newDeck.pop(), newDeck.pop()];
+      });
 
-    // Deal 2 cards each
-    playerNames.forEach((name) => {
-      playersInit[name].hand = [newDeck.pop(), newDeck.pop()];
-    });
-
-    await safeUpdate({
-      phase: 'pre-flop',
-      deck: newDeck,
-      communityCards: [],
-      pot: 0,
-      currentBet: 0,
-      players: playersInit,
-      settings: localSettings,
-      currentTurn: playerNames[0], // simplified: host starts
-    });
+      await safeUpdate({
+        phase: 'pre-flop',
+        deck: newDeck,
+        communityCards: [],
+        pot: 0,
+        currentBet: 0,
+        players: playersInit,
+        settings: localSettings,
+        // First actor must be someone who can actually act — playerNames[0] may
+        // be bust (auto-folded) or have left the room.
+        currentTurn: playerNames.find((n) => (playersInit[n]?.chips || 0) > 0) || playerNames[0],
+      });
+    } finally {
+      // Unlatched here, so an unstarted deal can be retried — but a double-tap
+      // within the echo window can't deal a second, different deck.
+      advancingRef.current = false;
+    }
   };
 
   const getNextTurn = (current: string, currentPlayers: Record<string, any>) => {
-    const names = Object.keys(currentPlayers);
+    // Only seat players still connected — a departed player's stale gameData
+    // entry would otherwise swallow the turn and stall the hand.
+    const names = Object.keys(currentPlayers).filter((n) => roomData?.players?.[n]?.online !== false);
     let idx = names.indexOf(current);
     for (let i = 0; i < names.length; i++) {
       idx = (idx + 1) % names.length;
@@ -119,7 +175,10 @@ const Poker: React.FC = () => {
 
         if (lonePlayer.currentRoundBet > maxOtherBet) {
           const refund = lonePlayer.currentRoundBet - maxOtherBet;
-          updates[`players/${lonePlayerName}/chips`] = lonePlayer.chips + refund;
+          // Mutate the players object itself — this update already carries
+          // `players` as a whole-object key (set by handleAction), and mixing
+          // it with `players/X/...` path keys makes Firebase reject the merge.
+          currentPlayers[lonePlayerName] = { ...lonePlayer, chips: lonePlayer.chips + refund };
           updates.pot = (updates.pot !== undefined ? updates.pot : pot) - refund;
         }
       }
@@ -139,10 +198,11 @@ const Poker: React.FC = () => {
       return updates;
     }
 
-    // Reset currentRoundBet and hasActed for all players
+    // Reset currentRoundBet and hasActed for all players — mutate the players
+    // object (updates.players references it); path-style keys here would
+    // collide with the whole-object key and Firebase rejects the merge.
     Object.keys(currentPlayers).forEach((n) => {
-      updates[`players/${n}/currentRoundBet`] = 0;
-      updates[`players/${n}/hasActed`] = false;
+      currentPlayers[n] = { ...currentPlayers[n], currentRoundBet: 0, hasActed: false };
     });
     updates.currentBet = 0;
 
@@ -175,54 +235,60 @@ const Poker: React.FC = () => {
     if (advancingRef.current) return;
     advancingRef.current = true;
 
-    const myDataLocal = playersData[userNickname!];
-    const updates: Record<string, any> = {};
-    const newPlayersData = JSON.parse(JSON.stringify(playersData));
+    try {
+      const myDataLocal = playersData[userNickname!];
+      const updates: Record<string, any> = {};
+      const newPlayersData = JSON.parse(JSON.stringify(playersData));
+      // A stale client whose seat already vanished from gameData must bail
+      // here rather than half-apply an action.
+      if (!myDataLocal || !newPlayersData[userNickname!]) return;
 
-    if (type === 'fold') {
-      newPlayersData[userNickname!].folded = true;
-    } else if (type === 'call') {
-      const amountToCall = currentBet - myDataLocal.currentRoundBet;
-      const callAmountLocal = Math.min(myDataLocal.chips, amountToCall);
-      newPlayersData[userNickname!].chips -= callAmountLocal;
-      newPlayersData[userNickname!].currentRoundBet += callAmountLocal;
-      newPlayersData[userNickname!].totalBet += callAmountLocal;
-      updates.pot = pot + callAmountLocal;
-      newPlayersData[userNickname!].hasActed = true;
-    } else if (type === 'raise') {
-      const totalRaise = currentBet - myDataLocal.currentRoundBet + raiseAmount;
-      const actualRaise = Math.min(myDataLocal.chips, totalRaise);
-      newPlayersData[userNickname!].chips -= actualRaise;
-      newPlayersData[userNickname!].currentRoundBet += actualRaise;
-      newPlayersData[userNickname!].totalBet += actualRaise;
-      updates.pot = pot + actualRaise;
-      updates.currentBet = newPlayersData[userNickname!].currentRoundBet;
+      if (type === 'fold') {
+        newPlayersData[userNickname!].folded = true;
+      } else if (type === 'call') {
+        const amountToCall = currentBet - myDataLocal.currentRoundBet;
+        const callAmountLocal = Math.min(myDataLocal.chips, amountToCall);
+        newPlayersData[userNickname!].chips -= callAmountLocal;
+        newPlayersData[userNickname!].currentRoundBet += callAmountLocal;
+        newPlayersData[userNickname!].totalBet += callAmountLocal;
+        updates.pot = pot + callAmountLocal;
+        newPlayersData[userNickname!].hasActed = true;
+      } else if (type === 'raise') {
+        const totalRaise = currentBet - myDataLocal.currentRoundBet + raiseAmount;
+        const actualRaise = Math.min(myDataLocal.chips, totalRaise);
+        newPlayersData[userNickname!].chips -= actualRaise;
+        newPlayersData[userNickname!].currentRoundBet += actualRaise;
+        newPlayersData[userNickname!].totalBet += actualRaise;
+        updates.pot = pot + actualRaise;
+        updates.currentBet = newPlayersData[userNickname!].currentRoundBet;
 
-      // When raising, everyone else needs to act again
-      Object.keys(newPlayersData).forEach((n) => {
-        if (n !== userNickname) newPlayersData[n].hasActed = false;
-      });
-      newPlayersData[userNickname!].hasActed = true;
+        // When raising, everyone else needs to act again
+        Object.keys(newPlayersData).forEach((n) => {
+          if (n !== userNickname) newPlayersData[n].hasActed = false;
+        });
+        newPlayersData[userNickname!].hasActed = true;
+      }
+
+      updates.players = newPlayersData;
+
+      // Check if round is over
+      const active = Object.values(newPlayersData).filter((p: any) => !p.folded);
+      const activeNonAllIn = active.filter((p: any) => p.chips > 0);
+      const roundComplete =
+        active.length <= 1 ||
+        activeNonAllIn.every((p: any) => p.hasActed && p.currentRoundBet === (updates.currentBet || currentBet));
+
+      if (roundComplete) {
+        await advancePhase(updates, newPlayersData);
+        updates.currentTurn = activeNonAllIn.length > 0 ? getNextTurn(userNickname!, newPlayersData) : null;
+      } else {
+        updates.currentTurn = getNextTurn(userNickname!, newPlayersData);
+      }
+
+      await safeUpdate(updates);
+    } finally {
+      advancingRef.current = false;
     }
-
-    updates.players = newPlayersData;
-
-    // Check if round is over
-    const active = Object.values(newPlayersData).filter((p: any) => !p.folded);
-    const activeNonAllIn = active.filter((p: any) => p.chips > 0);
-    const roundComplete =
-      active.length <= 1 ||
-      activeNonAllIn.every((p: any) => p.hasActed && p.currentRoundBet === (updates.currentBet || currentBet));
-
-    if (roundComplete) {
-      await advancePhase(updates, newPlayersData);
-      updates.currentTurn = activeNonAllIn.length > 0 ? getNextTurn(userNickname!, newPlayersData) : null;
-    } else {
-      updates.currentTurn = getNextTurn(userNickname!, newPlayersData);
-    }
-
-    await safeUpdate(updates);
-    advancingRef.current = false;
   };
 
   if (phase === 'waiting') {

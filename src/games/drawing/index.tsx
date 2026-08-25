@@ -185,15 +185,21 @@ const Drawing: React.FC = () => {
     const nextRound = round + 1;
 
     try {
+      // safeUpdate never rejects (it swallows errors into a toast), so a plain
+      // catch here was dead code and a failed write left the latch stuck true —
+      // dead button for the rest of the session. Gate on its result instead.
+      let writeOk = true;
       if (nextRound >= drawerOrder.length) {
-        await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'finished' });
-        feedback('victory');
-        const sortedScores = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
-        if (sortedScores.length > 0 && (sortedScores[0][1] as number) > 0) {
-          await recordWin(roomId!, sortedScores[0][0], 'drawing');
+        writeOk = await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'finished' });
+        if (writeOk) {
+          feedback('victory');
+          const sortedScores = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
+          if (sortedScores.length > 0 && (sortedScores[0][1] as number) > 0) {
+            await recordWin(roomId!, sortedScores[0][0], 'drawing');
+          }
         }
       } else {
-        await safeUpdate(`rooms/${roomId}/gameData`, {
+        writeOk = await safeUpdate(`rooms/${roomId}/gameData`, {
           phase: 'choosing',
           round: nextRound,
           currentDrawer: drawerOrder[nextRound],
@@ -203,7 +209,11 @@ const Drawing: React.FC = () => {
           roundStartedAt: 0,
         });
       }
-    } finally {
+      // Allow a retry after a failed write. On success the latch stays set —
+      // clearing it here (before the Firebase echo swaps the UI) let a fast
+      // double-tap run this handler twice and record the win twice.
+      if (!writeOk) nextRoundRef.current = false;
+    } catch {
       nextRoundRef.current = false;
     }
   };
@@ -294,11 +304,20 @@ const Drawing: React.FC = () => {
 
   useEffect(() => {
     if (phase !== 'playing' || !roundStartedAt) return;
-    
+
     if (timeLeft <= 5 && timeLeft > 0) {
       feedback('countdown');
     }
-    
+
+    // Guard against a stale timeLeft===0 on the commit where the playing-phase
+    // echo lands (useGameTimer defers setTimeLeft by a tick, and this effect
+    // runs before that deferred update applies): without the wall-clock check
+    // every round ended the instant the word was chosen. The 1.5s slack also
+    // covers the interval latching 0 up to ~1s before the deadline (floor
+    // rounding) — without it the latch would leave the round stuck at 0:00.
+    const reallyExpired = Date.now() >= roundStartedAt + roundTime * 1000 - 1500;
+    if (timeLeft === 0 && !reallyExpired) return;
+
     if (timeLeft === 0) {
       feedback('timeUp');
       if (isHost && !timerFiredRef.current) {
@@ -306,7 +325,7 @@ const Drawing: React.FC = () => {
         handleEndRound();
       }
     }
-  }, [phase, roundStartedAt, isHost, timeLeft]);
+  }, [phase, roundStartedAt, isHost, timeLeft, roundTime]);
 
   useEffect(() => {
     if (phase !== 'playing') return;
@@ -433,6 +452,9 @@ const Drawing: React.FC = () => {
     guessRef.current = false;
     chooseWordRef.current = false;
     nextRoundRef.current = false;
+    // Re-arm the round-timeout latch — without this, only round 1 could ever
+    // end via timeout and later rounds stalled at 0:00.
+    timerFiredRef.current = false;
     setTimeout(() => setHasRerolled(false), 0);
     if (allCorrectTimerRef.current) {
       clearTimeout(allCorrectTimerRef.current);

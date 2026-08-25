@@ -7,6 +7,9 @@
     "times": "times",
     "round": "Round",
     "points": "pts",
+    "winner": "Winner",
+    "reroll": "Reroll",
+    "topVoted": "Top Voted",
     "finished": "Game Over!",
     "playAgain": "Play Again",
     "backToLobby": "Back to Lobby",
@@ -16,7 +19,9 @@
     "error": "Something went wrong. Try again.",
     "next": "Next",
     "viewResults": "View Results",
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "waitingHostPlayAgain": "Waiting for Host to restart...",
+    "revealAfterRound": "Revealed after the round"
   },
   "spyfall": {
     "title": "Spyfall",
@@ -240,7 +245,15 @@
     "question": "Q",
     "yourAnswer": "Your Answer",
     "answered": "Answered",
-    "winnerIs": "Winner is {{name}}"
+    "winnerIs": "Winner is {{name}}",
+    "questionNumber": "Q{{current}}/{{total}}",
+    "difficulty": "Difficulty",
+    "difficultyEasy": "Easy",
+    "difficultyMedium": "Medium",
+    "difficultyHard": "Hard",
+    "results": "This Round",
+    "nextQuestion": "Next Question",
+    "viewResults": "View Results"
   },
   "target": {
     "title": "Target Number",
@@ -250,7 +263,29 @@
     "choosingTarget": "Choosing target...",
     "targetIs": "Target is",
     "yourTurn": "Your Turn!",
-    "waitTurn": "{{name}}'s Turn"
+    "waitTurn": "{{name}}'s Turn",
+    "setTarget": "Set the Target",
+    "confirmTarget": "Confirm",
+    "waitChooser": "{{name}} is choosing...",
+    "gameOver": "Game Over!",
+    "loserIs": "{{name}} lost!",
+    "boomLost": "BOOM! You Lost!",
+    "survivors": "Survivors",
+    "pointsUnit": "pts",
+    "currentNumber": "Current Number",
+    "yourScore": "Your Score",
+    "hintRange": "Hint Range",
+    "to": "to",
+    "justNow": "Just now",
+    "counted": "counted",
+    "hurryCount": "Hurry! Select how many to count",
+    "chooseCount": "Choose how many to count",
+    "countN": "Count {{n}}",
+    "setupHint": "Choose a number between 1 and 100. Others will only see ±5 range.",
+    "ruleChooser": "One player will be randomly selected to set a secret number 1-100",
+    "ruleHint": "Other players will see a hint range (±5 from target)",
+    "ruleTurns": "Take turns counting +1, +2, or +3",
+    "ruleLose": "Whoever counts to the target number... loses!"
   },
   "insider": {
     "title": "Insider (20 Questions)",
@@ -263,6 +298,20 @@
     "youAreInsider": "You are the Insider!",
     "youAreCommon": "You are a Commoner",
     "voting": "Voting Phase!",
-    "insiderIs": "The Insider was"
+    "insiderIs": "The Insider was",
+    "roleMaster": "Game Master",
+    "roleMasterDesc": "You know the secret word! Answer questions and hint without saying it outright",
+    "roleInsider": "The Insider",
+    "roleInsiderDesc": "You know the secret word! Blend in, pretend to guess, and do not get caught",
+    "roleCommon": "Commoner",
+    "roleCommonDesc": "Work together to find the secret word! But watch out for the hidden Insider",
+    "categoryTitle": "Category",
+    "votingPhase": "Voting Phase!",
+    "voteInsider": "Vote for who you think the Insider is",
+    "wordGuessedDesc": "{{name}} guessed the secret word —",
+    "voted": "Voted",
+    "commonsWin": "The Commoners caught the Insider!",
+    "insiderWin": "The Insider got away!",
+    "insiderWas": "The Insider was {{name}}"
   }
 }

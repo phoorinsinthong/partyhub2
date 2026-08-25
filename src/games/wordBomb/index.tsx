@@ -111,7 +111,7 @@ const WordBomb: React.FC = () => {
     const newDuration = randomBombTime();
 
     try {
-      await safeUpdate(`rooms/${roomId}/gameData`, {
+      const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, {
         lives: newLivesMap,
         eliminated: newEliminated,
         phase: newPhase,
@@ -119,7 +119,10 @@ const WordBomb: React.FC = () => {
         bombTime: newDuration,
         timerEnd: Date.now() + (newDuration * 1000),
       });
-      if (newPhase === 'finished') {
+      // Credit only what actually persisted — on a failed write the latch
+      // resets below and the next expiry retries; an ungated credit here
+      // double-awarded the win.
+      if (writeOk && newPhase === 'finished') {
         const winner = survivors[0] || null;
         if (winner) await recordWin(roomId || '', winner, 'wordbomb');
       }
@@ -141,12 +144,25 @@ const WordBomb: React.FC = () => {
       feedback('countdown');
     }
 
-    if (timeLeft === 0 && !explodedRef.current) {
+    if (timeLeft > 0) {
+      // A live countdown means the host advanced past the last explosion:
+      // re-arm so later turns blow up too, and fade out the previous blast.
+      explodedRef.current = false;
+      if (exploding) setTimeout(() => setExploding(false), 400);
+    }
+
+    // Guard against the stale timeLeft===0 frame on the commit where the
+    // playing phase begins (useGameTimer defers setTimeLeft, and `phase` in
+    // the deps re-runs this effect right then): only play the blast when the
+    // wall clock agrees the bomb really blew.
+    const te = gameData.timerEnd;
+    const reallyExpired = typeof te === 'number' && te > 0 && Date.now() >= te - 1500;
+    if (timeLeft === 0 && reallyExpired && !explodedRef.current) {
       explodedRef.current = true;
       setExploding(true);
       feedback('timeUp');
     }
-  }, [timeLeft, phase, exploding]);
+  }, [timeLeft, phase, exploding, gameData.timerEnd]);
 
   if (!roomData) return null;
 

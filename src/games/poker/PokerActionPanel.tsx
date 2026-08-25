@@ -38,7 +38,7 @@ export const PokerActionPanel: React.FC<Props> = ({
           <span className="text-[12px] font-black text-amber-500">{myData.chips} 🪙</span>
           {phase === 'showdown' && !myData.folded && (
             <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/20 px-2 py-1 rounded-lg border border-emerald-500/50">
-              {evaluatePokerHand(myData.hand, communityCards).handName}
+              {evaluatePokerHand(myData.hand, communityCards).name}
             </span>
           )}
         </div>
@@ -53,7 +53,7 @@ export const PokerActionPanel: React.FC<Props> = ({
         )}
       </div>
 
-      {currentTurn === userNickname && phase !== 'showdown' && (
+      {currentTurn === userNickname && !myData.folded && phase !== 'showdown' && (
         <div className="space-y-4">
           <div className="flex gap-2">
             <button

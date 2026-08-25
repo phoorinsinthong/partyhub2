@@ -38,19 +38,28 @@
   <div id="root"></div>
   <script type="module" src="/src/main.tsx"></script>
   <script>
-    // Force unregister stale Service Workers and purge old caches
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(function(regs) {
-        regs.forEach(function(r) { r.unregister(); });
-      });
-    }
-    if ('caches' in window) {
-      caches.keys().then(function(names) {
-        names.forEach(function(name) {
-          caches.delete(name);
-        });
-      });
-    }
+    // One-time migration: purge the pre-vite-plugin-pwa service worker and its
+    // caches exactly once. This used to run on EVERY load, which unregistered
+    // the freshly installed plugin SW and wiped its precache each visit —
+    // killing offline support and forcing a full re-download every time.
+    (function () {
+      try {
+        if (localStorage.getItem('partyhub_sw_purged')) return;
+        localStorage.setItem('partyhub_sw_purged', '1');
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistrations().then(function(regs) {
+            regs.forEach(function(r) { r.unregister(); });
+          });
+        }
+        if ('caches' in window) {
+          caches.keys().then(function(names) {
+            names.forEach(function(name) {
+              caches.delete(name);
+            });
+          });
+        }
+      } catch (e) { /* storage blocked — nothing to migrate */ }
+    })();
   </script>
 </body>
 

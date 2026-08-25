@@ -73,7 +73,7 @@ const WaitingPhase: React.FC<WaitingPhaseProps> = ({
       </NeonCard>
 
       <div className="bg-slate-900/50 border border-slate-800 p-4 rounded-3xl w-full max-w-xs">
-        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3 text-center">{t('taboo.players')} {players.length} {t('spyfall.startGame').split(' ')[1]}</p>
+        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3 text-center">{t('taboo.players')} {players.length} {t('common.people')}</p>
         <div className="flex flex-wrap gap-2 justify-center">
           {players.map(p => (
             <span key={p} className={`text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-xl border ${p === roomData.host ? 'bg-amber-500/20 text-amber-400 border-amber-500/30 shadow-[0_0_10px_rgba(245,158,11,0.2)]' : 'bg-slate-800 text-slate-300 border-slate-700'}`}>

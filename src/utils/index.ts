@@ -5,4 +5,4 @@ export * from './feedback';
 export * from './gameData';
 export * from './gameRegistry';
 export * from './rateLimit';
-export * from './sounds';
+export * from './safeStorage';

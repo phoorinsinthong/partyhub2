@@ -3,42 +3,28 @@ import { WaitingPhase } from './WaitingPhase';
 import { PlayingPhase } from './PlayingPhase';
 import { VotingPhase } from './VotingPhase';
 import { FinishedPhase } from './FinishedPhase';
-import { ref, update } from 'firebase/database';
-import { db } from '@/firebase';
-import { useTranslation } from 'react-i18next';
 import { generateInitialState, checkVoteResult } from './spyfallLogic';
-import { TimerDisplay } from '@/components/game-ui';
-import { CAT_META } from './logic/spyfallCats';
-import {
-  MapPin, User, Timer, AlertCircle, CheckCircle2, XCircle,
-  Search, Info, ChevronDown, Vote, Eye,
-  Users, Shield, Clock, LogOut, Settings
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { TIMER_PRESETS } from '@/hooks';
-import { feedback } from '@/utils/feedback';
+import { useGameTimer } from '@/hooks';
 import { recordWin } from '@/components/features';
 import { recordPersonalWin, recordPersonalGame } from '@/components/features';
 import { useGameLeave } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
 import { useGameUpdate } from '@/hooks';
-import { LeaveConfirmModal } from '@/components/ui';
-import { EpicPopup } from '@/components/ui';
-import { GiantButton } from '@/components/ui';
-import { NeonCard } from '@/components/ui';
-import { HoldToRevealCard } from '@/components/ui';
 import { useHaptics } from '@/hooks';
+
+// How long the losing-vote spy may ponder their bonus guess before the room
+// resolves without them.
+const SPY_GUESS_WINDOW_MS = 30000;
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
 const Spyfall: React.FC = () => {
-  const { t } = useTranslation();
   const { roomId, roomData, userNickname, isHost } = useGame();
-  const { safeUpdate, errorMsg, setErrorMsg } = useGameUpdate(roomId);
-  const { vibrateLight, vibrateMedium, vibrateSuccess, vibrateHeavy } = useHaptics();
-  
+  const { safeUpdate, errorMsg } = useGameUpdate(roomId);
+  const { vibrateLight, vibrateMedium, vibrateSuccess } = useHaptics();
+
   const nickname = userNickname || '';
-  const { requestLeave, confirmLeave, cancelLeave, showConfirm } = useGameLeave(roomId, nickname);
+  const { requestLeave } = useGameLeave(roomId, nickname);
   const players = roomData?.players || {};
   const gameData = roomData?.gameData || {};
   const isHostActually = isHost;
@@ -46,13 +32,13 @@ const Spyfall: React.FC = () => {
   const myGameData = (gameData.players && gameData.players[nickname]) || {};
 
   // State
-  const [timeLeft, setTimeLeft] = useState(0);
   const [showLocations, setShowLocations] = useState(false);
   const [showGuessModal, setShowGuessModal] = useState(false);
   const [selectedGuess, setSelectedGuess] = useState('');
   const [selectedCats, setSelectedCats] = useState(['food', 'travel', 'health', 'funny']);
-  const [useDefaultPack, setUseDefaultPack] = useState(false);
-  const [useNonStandardPack, setUseNonStandardPack] = useState(false);
+  // No lobby toggles expose these packs yet; startGame still honours them.
+  const [useDefaultPack] = useState(false);
+  const [useNonStandardPack] = useState(false);
   const [enableAccomplice, setEnableAccomplice] = useState(true);
   const [voteTarget, setVoteTarget] = useState('');
   const [timerMinutes, setTimerMinutes] = useState(8);
@@ -92,7 +78,42 @@ const Spyfall: React.FC = () => {
 
   // ─── Timer ───────────────────────────────────────────────────────────────────
 
-  
+  // Window the losing-vote spy gets for their bonus guess before the room
+  // resolves without them (see the watchdog effect below).
+  const finishCiviliansWin = useCallback(async (winners: string[]): Promise<boolean> => {
+    // Gate on the write landing — a failed save must not credit anyone, and
+    // callers reset their latches so the resolution can be retried.
+    const ok = await safeUpdate(`rooms/${roomId}/gameData`, { status: 'finished', winner: 'Civilians' });
+    if (!ok) return false;
+    await safeUpdate(`rooms/${roomId}`, { status: 'finished' });
+    winners.forEach((w) => recordWin(roomId || '', w, 'spyfall'));
+    return true;
+  }, [roomId, safeUpdate]);
+
+  // Round countdown. Previously timeLeft was never set, so every client sat at
+  // 0:00 and expiry did nothing. House rule on expiry: civilians failed to
+  // identify the spy in time — spy wins.
+  const handleTimeExpired = useCallback(async () => {
+    if (!isHostActually || gameData.status !== 'playing') return;
+    await safeUpdate(`rooms/${roomId}/gameData`, { status: 'finished', winner: 'Spy' });
+    await safeUpdate(`rooms/${roomId}`, { status: 'finished' });
+  }, [isHostActually, gameData.status, roomId, safeUpdate]);
+
+  const { timeLeft } = useGameTimer(
+    gameData.status === 'playing' ? gameData.timerEnd ?? null : null,
+    isHostActually ? handleTimeExpired : null
+  );
+
+  // Failed vote: the spy gets one guess at the location. Only PlayingPhase
+  // receives handleReveal, so without this effect the spy could never open
+  // the guess modal from VotingPhase and the game deadlocked.
+  useEffect(() => {
+    if (gameData.spyForced && gameData.spyRevealing === nickname && myGameData.isSpy) {
+      const open = setTimeout(() => setShowGuessModal(true), 0);
+      return () => clearTimeout(open);
+    }
+  }, [gameData.spyForced, gameData.spyRevealing, nickname, myGameData.isSpy]);
+
   // ─── Check vote request threshold ───────────────────────────────────────────
 
   useEffect(() => {
@@ -129,22 +150,62 @@ const Spyfall: React.FC = () => {
     if (!result) { voteResultRef.current = false; return; }
 
     if (result.forcedSpy) {
-      // Citizens failed to catch the spy — the spy gets one guess at the place.
+      // Citizens failed to catch the spy — the spy gets one bounded guess at
+      // the place. timerEnd arms the watchdog below so a gone/AFK spy can't
+      // hold the room on this screen forever.
       const spyName = gamePlayerList.find(p => gamePlayers[p]?.isSpy);
       if (spyName) {
-        safeUpdate(`rooms/${roomId}/gameData`, { spyForced: true, spyRevealing: spyName });
+        safeUpdate(`rooms/${roomId}/gameData`, {
+          spyForced: true,
+          spyRevealing: spyName,
+          timerEnd: Date.now() + SPY_GUESS_WINDOW_MS,
+        });
       }
       return;
     }
 
-    // Citizens caught the spy — end the game.
-    const civilianName = gamePlayerList.find(p => !gamePlayers[p]?.isSpy) || roomData.host;
-    if (civilianName) {
-      safeUpdate(`rooms/${roomId}/gameData`, { status: 'finished', winner: 'Civilians' });
-      safeUpdate(`rooms/${roomId}`, { status: 'finished' });
-      recordWin(roomId || '', civilianName, 'spyfall');
+    // Citizens caught the spy — end the game. Every civilian shares the win
+    // (previously only the first non-spy in key order was credited).
+    (async () => {
+      const civilians = gamePlayerList.filter(p => !gamePlayers[p]?.isSpy);
+      const ok = await finishCiviliansWin(civilians);
+      if (!ok) voteResultRef.current = false;
+    })();
+  }, [gameData.players, gameData.status, isHostActually, gamePlayerCount, gamePlayerList, roomId, roomData.host, safeUpdate, finishCiviliansWin]);
+
+  // Watchdog for the post-vote spy guess. handleGuess is the only way out of
+  // the forced-guess state and it lives on the spy's client alone — a spy who
+  // left the room (or never taps) used to strand every player on the voting
+  // screen forever. Seat gone or window expired ⇒ civilians win.
+  const spyStallRef = useRef(false);
+  useEffect(() => {
+    if (!isHostActually || gameData.status !== 'voting' || !gameData.spyForced) {
+      spyStallRef.current = false;
+      return;
     }
-  }, [gameData.players, gameData.status, isHostActually, gamePlayerCount, gamePlayerList, roomId, roomData.host, safeUpdate]);
+    if (spyStallRef.current) return;
+
+    const spyName = gameData.spyRevealing;
+    let cancelled = false;
+
+    const resolveIfDue = async () => {
+      if (cancelled || spyStallRef.current) return;
+      const seatGone = !!spyName && !gameData.players?.[spyName];
+      const windowOver = typeof gameData.timerEnd === 'number' && Date.now() >= gameData.timerEnd;
+      if (!seatGone && !windowOver) return;
+      spyStallRef.current = true;
+      const civilians = gamePlayerList.filter((p) => !gameData.players?.[p]?.isSpy);
+      const ok = await finishCiviliansWin(civilians);
+      if (!ok) spyStallRef.current = false; // failed write — retry next tick
+    };
+
+    resolveIfDue();
+    const iv = setInterval(resolveIfDue, 1000);
+    return () => {
+      cancelled = true;
+      clearInterval(iv);
+    };
+  }, [gameData.status, gameData.spyForced, gameData.spyRevealing, gameData.players, gameData.timerEnd, gamePlayerList, isHostActually, finishCiviliansWin]);
 
   const renderErrorToast = () => errorMsg ? (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-600 border border-red-500 text-white px-4 py-2 rounded-2xl font-bold text-sm shadow-[0_0_15px_rgba(220,38,38,0.5)] animate-fade-in">
@@ -239,18 +300,20 @@ const Spyfall: React.FC = () => {
 
     const isCorrect = selectedGuess === gameData.targetPlace;
     const gamePlayers = gameData.players || {};
-    const winnerName = isCorrect
-      ? nickname
-      : (gamePlayerList.find(p => !gamePlayers[p]?.isSpy) || roomData.host);
+    // A wrong guess means every civilian wins, not just one arbitrary player.
+    const winners = isCorrect
+      ? [nickname]
+      : gamePlayerList.filter(p => !gamePlayers[p]?.isSpy);
     try {
-      await safeUpdate(`rooms/${roomId}/gameData`, {
+      const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, {
         spyRevealing: nickname,
         winner: isCorrect ? 'Spy' : 'Civilians',
         status: 'finished',
         guess: selectedGuess
       });
+      if (!writeOk) return; // latch resets below — the guess can be retried
       await safeUpdate(`rooms/${roomId}`, { status: 'finished' });
-      await recordWin(roomId || '', winnerName, 'spyfall');
+      winners.forEach(w => recordWin(roomId || '', w, 'spyfall'));
       setShowGuessModal(false);
     } finally {
       guessRef.current = false;

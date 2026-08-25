@@ -113,16 +113,20 @@ const MathRace = () => {
     const nextQ = currentQuestion + 1;
     try {
       if (nextQ >= questions.length) {
-        await safeUpdate(`rooms/${roomId}/gameData`, { 
+        // Gate the credit on the write landing — the latch resets below, so a
+        // failed save retries and an ungated credit would double-award.
+        const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, {
           phase: 'finished',
           timerEnd: null
         });
-        const sortedPlayers = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
-        const winner = sortedPlayers[0];
-        if (winner && (winner[1] as number) > 0) {
-          await recordWin(roomId!, winner[0], 'mathrace');
+        if (writeOk) {
+          const sortedPlayers = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
+          const winner = sortedPlayers[0];
+          if (winner && (winner[1] as number) > 0) {
+            await recordWin(roomId!, winner[0], 'mathrace');
+          }
+          feedback('victory');
         }
-        feedback('victory');
       } else {
         feedback('newRound');
         await safeUpdate(`rooms/${roomId}/gameData`, {
@@ -134,6 +138,15 @@ const MathRace = () => {
     } finally {
       advancingRef.current = false;
     }
+  };
+
+  const handleBackToLobby = async () => {
+    if (!isHost) return;
+    if (autoAdvanceRef.current) {
+      clearTimeout(autoAdvanceRef.current);
+      autoAdvanceRef.current = null;
+    }
+    await safeUpdate(`rooms/${roomId}`, { status: 'waiting', currentGame: null, gameData: null });
   };
 
   const handleReplay = async () => {
@@ -173,27 +186,25 @@ const MathRace = () => {
     if (isCorrect) feedback('correctGuess');
 
     try {
-      setHasAnswered(true);
-
-      await safeUpdate(`rooms/${roomId}/gameData/answers/${currentQuestion}/${userNickname}`, {
-        answer: numAnswer,
-        correct: isCorrect,
-        points,
-        answeredAt: Date.now(),
-      });
-
-      await safeUpdate(`rooms/${roomId}/gameData/scores`, { [userNickname!]: increment(points) });
-
-      const existingAnswers = Object.keys(answers[currentQuestion] || {});
-      const totalAnswered = existingAnswers.includes(userNickname!)
-        ? existingAnswers.length
-        : existingAnswers.length + 1;
-      if (totalAnswered >= players.length && isHost) {
-        await safeUpdate(`rooms/${roomId}/gameData`, { 
-          phase: 'results',
-          timerEnd: null
+      // Answer + score in ONE multi-path write: two separate updates left a
+      // window where an answer landed without its points, and setting
+      // hasAnswered before the write dead-locked the input when it failed.
+      let ok = true;
+      try {
+        await update(ref(db, `rooms/${roomId}/gameData`), {
+          [`answers/${currentQuestion}/${userNickname}`]: {
+            answer: numAnswer,
+            correct: isCorrect,
+            points,
+            answeredAt: Date.now(),
+          },
+          [`scores/${userNickname}`]: increment(points),
         });
+      } catch {
+        ok = false;
       }
+      if (ok) setHasAnswered(true);
+      else setErrorMsg(t('common.error') || 'เกิดข้อผิดพลาด ลองอีกครั้ง');
     } finally {
       answerSubmittingRef.current = false;
     }
@@ -235,6 +246,19 @@ const MathRace = () => {
       feedback('countdown');
     }
   }, [timeLeft]);
+
+  // Everyone answered → reveal the answer immediately. This used to live in
+  // the submit handler, so it only fired when the HOST was the last submitter,
+  // and the denominator counted players who had already left the room.
+  useEffect(() => {
+    if (!isHost || phase !== 'playing') return;
+    const onlineCount = players.filter((n) => roomData?.players?.[n]?.online !== false).length;
+    if (onlineCount === 0 || answeredCount < onlineCount) return;
+    const tId = setTimeout(() => {
+      safeUpdate(`rooms/${roomId}/gameData`, { phase: 'results', timerEnd: null });
+    }, 0);
+    return () => clearTimeout(tId);
+  }, [isHost, phase, answeredCount, players, roomData, roomId, safeUpdate]);
 
   useEffect(() => {
     advancingRef.current = false;
@@ -316,6 +340,7 @@ const MathRace = () => {
           host={roomData.host}
           isHost={isHost}
           handleReplay={handleReplay}
+          handleBackToLobby={handleBackToLobby}
           requestLeave={requestLeave}
         />
       </div>

@@ -18,7 +18,22 @@ export const WerewolfResultPhase: React.FC = () => {
 
   const handlePlayAgain = async () => {
     if (!isHost) return;
-    await safeUpdate(`rooms/${roomId}/gameData/wwData`, { phase: 'setup', winnerTeam: null });
+    // Go back to the setup screen: phase 'waiting' is what index.tsx routes on.
+    // Clear per-round state so the next deal starts clean (deckCounts/guests are kept).
+    await safeUpdate(`rooms/${roomId}/gameData/wwData`, {
+      phase: 'waiting',
+      players: null,
+      nightActions: null,
+      nightTurn: null,
+      winnerTeam: null,
+      hunterPending: null,
+      lovers: null,
+      lastElimination: null,
+      lastSeerResult: null,
+      privateData: null,
+      timerEnd: null,
+      witchPotions: null,
+    });
   };
 
   const winner = wwData.winnerTeam;

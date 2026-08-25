@@ -41,7 +41,7 @@ export const ResultsPhase: React.FC<ResultsPhaseProps> = ({
         </motion.div>
 
         <div className="p-4 mx-2 bg-slate-900/50 border border-slate-800 rounded-3xl mt-2">
-          <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4 text-center">{t('mathrace.results')}</h3>
+          <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4 text-center">{t('mathRace.results')}</h3>
           <div className="space-y-2">
             {players.map(p => {
               const pAnswer = roundAnswers[p];
@@ -85,7 +85,7 @@ export const ResultsPhase: React.FC<ResultsPhaseProps> = ({
         {isHost && (
           <div className="mt-auto mx-2 pb-4 pt-4">
             <GiantButton color="purple" className="w-full" onClick={advanceToNext}>
-              {currentQuestion + 1 >= totalQuestions ? t('taboo.viewResults') : t('mathrace.nextQuestion')}
+              {currentQuestion + 1 >= totalQuestions ? t('mathRace.viewResults') : t('mathRace.nextQuestion')}
             </GiantButton>
           </div>
         )}

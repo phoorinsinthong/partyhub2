@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { ref, update } from 'firebase/database';
+import { ref, update, runTransaction } from 'firebase/database';
 import { db } from '@/firebase';
 import { useGameLeave } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
@@ -56,7 +56,9 @@ const PokDeng: React.FC = () => {
       playersInit[name] = {
         hand: [c1, c2],
         status: 'playing', // playing, stand, draw
-        chips: playersData[name]?.chips || startChips,
+        // Keep existing chips across rounds — but only when truly set, since
+        // `|| startChips` would re-endow a player who hit exactly 0.
+        chips: typeof playersData[name]?.chips === 'number' ? playersData[name].chips : startChips,
         bet: name === roomData.host ? 0 : 50, // Dealer doesn't bet against himself
         isPok: false,
       };
@@ -73,24 +75,34 @@ const PokDeng: React.FC = () => {
       deck: newDeck,
       players: playersInit,
       settings: localSettings,
+      roundSettled: false,
     });
   };
 
   const drawCard = async (playerName: string) => {
     const pData = playersData[playerName];
-    if (pData.hand.length >= 3 || pData.status !== 'playing') return;
+    if (!pData || pData.hand.length >= 3 || pData.status !== 'playing') return;
     if (advancingRef.current) return;
     advancingRef.current = true;
 
-    const newDeck = [...deck];
-    const newCard = newDeck.pop();
-
-    await safeUpdate({
-      deck: newDeck,
-      [`players/${playerName}/hand`]: [...pData.hand, newCard],
-      [`players/${playerName}/status`]: 'stand',
-    });
-    advancingRef.current = false;
+    // PokDeng has no turn order — two players tapping จั่ว at once both popped
+    // from their own stale copy of the deck and the last write won, resurrecting
+    // a card that was already dealt. A transaction makes pop-and-deal atomic.
+    try {
+      await runTransaction(ref(db, `rooms/${roomId}/gameData`), (gd: any) => {
+        if (!gd || !Array.isArray(gd.deck) || gd.deck.length === 0) return gd; // nothing left to draw
+        const me = gd.players?.[playerName];
+        if (!me || me.status !== 'playing' || (me.hand?.length || 0) >= 3) return; // abort
+        const card = gd.deck[gd.deck.length - 1];
+        return {
+          ...gd,
+          deck: gd.deck.slice(0, -1),
+          players: { ...gd.players, [playerName]: { ...me, hand: [...(me.hand || []), card], status: 'stand' } },
+        };
+      });
+    } finally {
+      advancingRef.current = false;
+    }
   };
 
   const setStand = async (playerName: string) => {
@@ -101,51 +113,62 @@ const PokDeng: React.FC = () => {
 
   const finishPhase = async () => {
     if (!isHost) return;
-    if (phase === 'playing') {
-      await safeUpdate({ phase: 'dealer_action' });
-    } else if (phase === 'dealer_action') {
-      // Calculate winnings
-      const dealerName = roomData.host;
-      const dealer = playersData[dealerName];
-      const dStats = calculatePokDeng(dealer.hand);
+    if (advancingRef.current) return;
+    advancingRef.current = true;
+    try {
+      if (phase === 'playing') {
+        await safeUpdate({ phase: 'dealer_action' });
+      } else if (phase === 'dealer_action') {
+        // Settlement must run at most once — a double-tap here used to credit
+        // recordWin twice and double-adjust every chip total.
+        if (gameData.roundSettled) return;
+        // Calculate winnings
+        const dealerName = roomData.host;
+        const dealer = playersData[dealerName];
+        const dStats = calculatePokDeng(dealer.hand);
 
-      const updates: Record<string, any> = { phase: 'result' };
-      let hostWonAny = false;
+        const updates: Record<string, any> = { phase: 'result', roundSettled: true };
+        const winners: string[] = [];
 
-      Object.entries(playersData).forEach(([name, p]: [string, any]) => {
-        if (name === dealerName) return; // Skip dealer
+        Object.entries(playersData).forEach(([name, p]: [string, any]) => {
+          if (name === dealerName) return; // Skip dealer
 
-        const pStats = calculatePokDeng(p.hand);
-        let winAmount = 0;
+          const pStats = calculatePokDeng(p.hand);
+          let winAmount = 0;
 
-        if (pStats.weight > dStats.weight) {
-          winAmount = p.bet * pStats.deng;
-          recordWin(roomId!, name, 'pokdeng');
-        } else if (pStats.weight < dStats.weight) {
-          winAmount = -(p.bet * dStats.deng);
-          hostWonAny = true;
-        } else if (pStats.deng > dStats.deng) {
-          winAmount = p.bet * pStats.deng;
-          recordWin(roomId!, name, 'pokdeng');
-        } else if (pStats.deng < dStats.deng) {
-          winAmount = -(p.bet * dStats.deng);
-          hostWonAny = true;
-        }
+          if (pStats.weight > dStats.weight) {
+            winAmount = p.bet * pStats.deng;
+            winners.push(name);
+          } else if (pStats.weight < dStats.weight) {
+            winAmount = -(p.bet * dStats.deng);
+            winners.push(dealerName);
+          } else if (pStats.deng > dStats.deng) {
+            winAmount = p.bet * pStats.deng;
+            winners.push(name);
+          } else if (pStats.deng < dStats.deng) {
+            winAmount = -(p.bet * dStats.deng);
+            winners.push(dealerName);
+          }
 
-        updates[`players/${name}/chips`] = (p.chips || 1000) + winAmount;
-        updates[`players/${name}/lastResult`] = winAmount;
+          // typeof check keeps a 0-chip player at 0 instead of the fallback.
+          updates[`players/${name}/chips`] = (typeof p.chips === 'number' ? p.chips : 1000) + winAmount;
+          updates[`players/${name}/lastResult`] = winAmount;
 
-        // Host balance tracking (Host plays against everyone)
-        const hostCurrent =
-          updates[`players/${dealerName}/chips`] !== undefined
-            ? updates[`players/${dealerName}/chips`]
-            : dealer.chips || 1000;
-        updates[`players/${dealerName}/chips`] = hostCurrent - winAmount;
-      });
+          // Host balance tracking (Host plays against everyone)
+          const hostCurrent =
+            updates[`players/${dealerName}/chips`] !== undefined
+              ? updates[`players/${dealerName}/chips`]
+              : (typeof dealer?.chips === 'number' ? dealer.chips : 1000);
+          updates[`players/${dealerName}/chips`] = hostCurrent - winAmount;
+        });
 
-      if (hostWonAny) recordWin(roomId!, dealerName, 'pokdeng');
-
-      await safeUpdate(updates);
+        const writeOk = await safeUpdate(updates);
+        // Credit scoreboard only after settlement persisted — a failed write
+        // plus retry would otherwise count each win twice.
+        if (writeOk) winners.forEach((n) => recordWin(roomId!, n, 'pokdeng'));
+      }
+    } finally {
+      advancingRef.current = false;
     }
   };
 

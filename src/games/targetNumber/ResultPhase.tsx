@@ -61,7 +61,7 @@ export const ResultPhase: React.FC<ResultPhaseProps> = ({
         <NeonCard color={isLoser ? 'rose' : 'slate'} className={`p-6 text-center mx-4 mb-4 ${isLoser ? 'border-rose-500/50 bg-rose-950/20 shadow-[0_0_30px_rgba(225,29,72,0.15)]' : 'border-slate-800 bg-slate-900/50'}`}>
           <div className="text-6xl mb-4">{isLoser ? '💥' : '💀'}</div>
           <h3 className={`text-[20px] font-black uppercase tracking-widest mb-4 ${isLoser ? 'text-rose-400 drop-shadow-[0_0_10px_rgba(225,29,72,0.5)]' : 'text-slate-300'}`}>
-            {isLoser ? (t('target.description').split(' ')[0] === 'ทาย' ? 'ตู้ม! คุณระเบิดแล้ว' : 'BOOM! You Lost!') : t('target.loserIs', { name: loser })}
+            {isLoser ? t('target.boomLost') : t('target.loserIs', { name: loser })}
           </h3>
           <div className="flex items-center justify-center gap-3 mt-4">
             <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{t('taboo.secretWordWas')}</span>
@@ -75,7 +75,7 @@ export const ResultPhase: React.FC<ResultPhaseProps> = ({
         <div className="p-4 mx-4 rounded-3xl bg-emerald-950/20 border border-emerald-500/30 mb-4 shadow-[0_0_15px_rgba(16,185,129,0.1)]">
           <div className="flex items-center justify-center gap-2 mb-3">
             <Trophy size={16} className="text-emerald-400" />
-            <h4 className="font-black text-emerald-400 text-[10px] uppercase tracking-widest">{t('spyfall.citizenWin').split(' ')[0] === 'พลเมือง' ? 'ผู้รอดชีวิต' : 'Survivors'}</h4>
+            <h4 className="font-black text-emerald-400 text-[10px] uppercase tracking-widest">{t('target.survivors')}</h4>
           </div>
           <div className="flex flex-wrap gap-2 justify-center">
             {winners.map((name: string) => (
@@ -96,7 +96,7 @@ export const ResultPhase: React.FC<ResultPhaseProps> = ({
                   {name === loser ? <Skull size={16} className="text-rose-500" /> : <Crown size={16} className="text-amber-500" />}
                   <span className="font-black text-[12px] uppercase tracking-widest text-slate-300">{name}</span>
                 </div>
-                <span className="font-black text-amber-400 text-[14px] drop-shadow-[0_0_5px_rgba(245,158,11,0.5)]">{score as number} <span className="text-[10px] text-slate-500">{t('taboo.pointsGuesser').split(' ')[1]}</span></span>
+                <span className="font-black text-amber-400 text-[14px] drop-shadow-[0_0_5px_rgba(245,158,11,0.5)]">{score as number} <span className="text-[10px] text-slate-500">{t('target.pointsUnit')}</span></span>
               </div>
             ))}
           </div>

@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { increment } from 'firebase/database';
+import { ref, update, increment } from 'firebase/database';
+import { db } from '@/firebase';
 import { useTranslation } from 'react-i18next';
 import { useGame } from '@/contexts/GameContext';
 import { useGameUpdate } from '@/hooks';
@@ -105,14 +106,13 @@ const Quiz: React.FC = () => {
     const points = isCorrect ? 10 + timeLeft : 0;
 
     try {
-      await safeUpdate(`rooms/${roomId}/gameData/answers/${currentQ}`, {
-        [userNickname]: { choice: choiceIdx, correct: isCorrect, points },
+      // Answer + score in ONE multi-path write — two separate updates left a
+      // window where a disconnect recorded an answer without its points, so
+      // the per-answer chip and the total score disagreed.
+      await update(ref(db, `rooms/${roomId}/gameData`), {
+        [`answers/${currentQ}/${userNickname}`]: { choice: choiceIdx, correct: isCorrect, points },
+        ...(isCorrect ? { [`scores/${userNickname}`]: increment(points) } : {}),
       });
-      if (isCorrect) {
-        await safeUpdate(`rooms/${roomId}/gameData/scores`, {
-          [userNickname]: increment(points),
-        });
-      }
     } finally {
       answerSubmittingRef.current = false;
     }
@@ -124,10 +124,14 @@ const Quiz: React.FC = () => {
     advancingRef.current = true;
     try {
       if (currentQ + 1 >= questions.length) {
-        await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'finished', timerEnd: null });
-        const sortedScores = Object.entries(scores).sort((a, b) => (b[1] as number) - (a[1] as number));
-        if (sortedScores.length > 0 && (sortedScores[0][1] as number) > 0) {
-          await recordWin(roomId, sortedScores[0][0], 'quiz');
+        // Gate the credit on the write landing — the latch resets below, so a
+        // failed save retries and an ungated credit would double-award.
+        const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'finished', timerEnd: null });
+        if (writeOk) {
+          const sortedScores = Object.entries(scores).sort((a, b) => (b[1] as number) - (a[1] as number));
+          if (sortedScores.length > 0 && (sortedScores[0][1] as number) > 0) {
+            await recordWin(roomId, sortedScores[0][0], 'quiz');
+          }
         }
       } else {
         await safeUpdate(`rooms/${roomId}/gameData`, {

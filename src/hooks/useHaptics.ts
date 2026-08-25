@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
 
 /**
- * Battery Status API ใช้ตรวจ Battery Saver เพื่อประหยัดแบตบนมือถือ
- * (API นี้ deprecated แล้วแต่ยังรองรับกว้าง — fallback เป็น false ถ้าไม่มี)
- * เก็บ cache ไว้เพื่อไม่เรียก async ซ้ำ
+ * Battery Status API ใช้ตรวจแบตต่ำเพื่อประหยัดแบตบนมือถือ
+ * (API ไม่มี property savingMode ให้อ่าน — ใช้ level ≤ 15% เป็นเกณฑ์แทน;
+ * fallback เป็น false ถ้าไม่รองรับ) เก็บ cache ไว้เพื่อไม่เรียก async ซ้ำ
  */
 let battery: any = null;
 let batteryReady = false;
@@ -22,7 +22,7 @@ function initBattery() {
 }
 
 function isLowPower() {
-  return !!(battery && battery.savingMode === true);
+  return !!(battery && typeof battery.level === 'number' && battery.level <= 0.15);
 }
 
 // เริ่มตรวจ Battery ทันทีตอนโหลด module เพื่อให้ state พร้อมก่อน user แตะปุ่มแรก
