@@ -2,38 +2,21 @@ import { initializeApp } from "firebase/app";
 import { getDatabase } from "firebase/database";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "firebase/auth";
 
-// All values come from the environment (.env locally, GitHub Secrets in CI —
-// see deploy.yml). Nothing is hardcoded here on purpose: a missing value must
-// be loud at startup, not silently point somewhere unexpected.
+// Firebase web config for project spyfall-6bd7a. These values are public-by-
+// design (Firebase ships them in every web client bundle) — keeping them
+// hardcoded here so the deployed bundle works without per-repo GitHub Secrets.
+// Override any value at build time with the matching VITE_FIREBASE_* env var.
 const env = import.meta.env;
 
 const firebaseConfig = {
-  apiKey: env.VITE_FIREBASE_API_KEY,
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
-  databaseURL: env.VITE_FIREBASE_DATABASE_URL,
-  projectId: env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: env.VITE_FIREBASE_APP_ID,
+  apiKey: env.VITE_FIREBASE_API_KEY ?? 'AIzaSyDpzdHsuRZ6yElziVO6HBCzW33oS3_DgIc',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN ?? 'spyfall-6bd7a.firebaseapp.com',
+  databaseURL: env.VITE_FIREBASE_DATABASE_URL ?? 'https://spyfall-6bd7a-default-rtdb.asia-southeast1.firebasedatabase.app/',
+  projectId: env.VITE_FIREBASE_PROJECT_ID ?? 'spyfall-6bd7a',
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET ?? 'spyfall-6bd7a.firebasestorage.app',
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? '406017837152',
+  appId: env.VITE_FIREBASE_APP_ID ?? '1:406017837152:web:d89ade5398f922af6c5b05',
 };
-
-// The fields Firebase cannot function without. measurementId (analytics) and
-// storageBucket are optional at runtime.
-const REQUIRED_ENV_KEYS = [
-  'VITE_FIREBASE_API_KEY',
-  'VITE_FIREBASE_AUTH_DOMAIN',
-  'VITE_FIREBASE_DATABASE_URL',
-  'VITE_FIREBASE_PROJECT_ID',
-] as const;
-
-const missingKeys = REQUIRED_ENV_KEYS.filter((k) => !env[k]);
-
-if (missingKeys.length > 0) {
-  console.error(
-    `Missing Firebase config vars: ${missingKeys.join(', ')}. ` +
-    'Set them in .env (local dev) or GitHub repo Secrets (CI build).'
-  );
-}
 
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
