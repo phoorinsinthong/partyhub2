@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { ref, update, increment } from 'firebase/database';
 import { db } from '@/firebase';
 import { useTranslation } from 'react-i18next';
@@ -45,12 +45,14 @@ const Quiz: React.FC = () => {
   const question = questions[currentQ];
   const usedQuestionIds = gameData.usedQuestionIds || [];
 
-  const [prevQ, setPrevQ] = useState(currentQ);
-  if (currentQ !== prevQ) {
-    setPrevQ(currentQ);
-    setSelectedAnswer(null);
-    setShowResult(false);
-  }
+  const prevQRef = useRef(currentQ);
+  useEffect(() => {
+    if (prevQRef.current !== currentQ) {
+      prevQRef.current = currentQ;
+      setSelectedAnswer(null);
+      setShowResult(false);
+    }
+  }, [currentQ]);
 
   const renderErrorToast = () => {
     if (!errorMsg) return null;

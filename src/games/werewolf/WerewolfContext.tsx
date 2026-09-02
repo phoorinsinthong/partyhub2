@@ -64,11 +64,9 @@ export const WerewolfProvider: React.FC<{ children: ReactNode }> = ({ children }
   const isGM = !!isHost;
   const roleInfo = ROLES[myRole];
 
-  const safeUpdate = React.useCallback(async (refPath: string, data: any) => {
+  const safeUpdate = React.useCallback(async (refPath: string, data: any): Promise<boolean> => {
     try {
       const updates: any = {};
-      // Simplified adapter to fit old safeUpdate pattern for now
-      // This will use updateRoom implicitly if targeting rooms
       if (refPath.startsWith(`rooms/${roomId}`)) {
          const relPath = refPath.replace(`rooms/${roomId}/`, '');
          if (data && typeof data === 'object' && !Array.isArray(data)) {
@@ -79,13 +77,15 @@ export const WerewolfProvider: React.FC<{ children: ReactNode }> = ({ children }
          } else {
            if (relPath) updates[relPath] = data;
          }
-         await updateRoom(updates);
+         return await updateRoom(updates);
       }
+      return false;
     } catch {
       setErrorMsg(t('common.error') || 'เกิดข้อผิดพลาด ลองอีกครั้ง');
       setTimeout(() => setErrorMsg(''), 3000);
+      return false;
     }
-  }, [t, roomId, updateRoom]);
+  }, [t, roomId, updateRoom, setErrorMsg]);
 
   const value = {
     wwData, phase, gameMode, dayCount, myPlayerData, myRole, myIsAlive, isGM, roleInfo,
