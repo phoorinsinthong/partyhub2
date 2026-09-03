@@ -39,9 +39,12 @@
   <script type="module" src="/src/main.tsx"></script>
   <script>
     // One-time migration: purge the pre-vite-plugin-pwa service worker and its
-    // caches exactly once. This used to run on EVERY load, which unregistered
-    // the freshly installed plugin SW and wiped its precache each visit —
-    // killing offline support and forcing a full re-download every time.
+    // caches exactly once per user. The localStorage guard makes this run on
+    // a single visit, then the freshly installed VitePWA SW takes over and
+    // delivers normal offline support. Legacy root sw.js/registerSW.js/
+    // workbox-*.js were removed in the same commit — only the uninstall path
+    // for users who still have those registrations cached in their browser
+    // remains.
     (function () {
       try {
         if (localStorage.getItem('partyhub_sw_purged')) return;
