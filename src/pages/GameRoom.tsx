@@ -9,6 +9,7 @@ import { Scoreboard } from '@/components/features';
 import { ConnectionIndicator } from '@/components/core';
 import { clearSession } from '@/store/sessionStore';
 import { GAME_NAMES, GAME_ICONS } from '@/utils/gameData';
+import { GameIcon } from '@/utils/kingdomIcons';
 import { fireConfetti } from '@/utils/confetti';
 import { GAME_COMPONENTS } from '@/utils/gameRegistry';
 import { ErrorBoundary } from '@/components/core';
@@ -226,15 +227,16 @@ const GameRoom: React.FC = () => {
               onClick={e => e.stopPropagation()}
             >
               <h3 className="font-display font-bold text-[14px] text-slate-200 mb-3">เปลี่ยนเกม</h3>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 {PARTY_GAMES.filter(id => id !== roomData.currentGame).map((id) => (
                   <button
                     key={id}
+                    type="button"
                     onClick={() => handleSwitchGame(id)}
-                    className="flex items-center gap-2 p-3 rounded-2xl border-2 border-slate-700 active:bg-slate-800 active:border-slate-600 transition-all"
+                    className="flex items-center gap-2.5 p-3 min-h-[48px] rounded-2xl bg-kingdom-deep/70 border border-kingdom-lavender/25 hover:border-kingdom-gold/60 active:scale-95 transition-all"
                   >
-                    <span className="text-xl">{GAME_ICONS[id as keyof typeof GAME_ICONS]}</span>
-                    <span className="font-bold text-[12px] text-slate-200">{GAME_NAMES[id as keyof typeof GAME_NAMES]}</span>
+                    <GameIcon gameId={id} size="md" />
+                    <span className="font-bold text-[13px] text-kingdom-cream truncate">{GAME_NAMES[id as keyof typeof GAME_NAMES]}</span>
                   </button>
                 ))}
               </div>
@@ -245,7 +247,7 @@ const GameRoom: React.FC = () => {
 
       <div className="flex justify-between items-center py-2.5 px-3 mb-4 rounded-2xl bg-kingdom-midnight/80 border border-kingdom-gold/25 backdrop-blur-md shadow-soft gap-2 flex-wrap">
         <div className="flex items-center gap-2.5">
-          <span className="text-xl">{meta.icon}</span>
+          <GameIcon gameId={roomData.currentGame} size="md" framed className="!p-2 !rounded-xl" />
           <span className="font-display font-bold text-[15px] text-kingdom-cream">{meta.name}</span>
         </div>
         <div className="flex items-center gap-2 flex-wrap">

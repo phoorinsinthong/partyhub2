@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Sparkles, AlertTriangle, User } from 'lucide-react';
 import AvatarPicker from '@/components/ui/AvatarPicker';
 
 interface SetupStepProps {
@@ -27,29 +27,49 @@ const SetupStep: React.FC<SetupStepProps> = ({
   return (
     <motion.section
       key="step-setup"
-      initial={{ opacity: 0, x: -20 }}
+      initial={{ opacity: 0, x: -16 }}
       animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 20 }}
-      transition={{ duration: 0.3 }}
+      exit={{ opacity: 0, x: 16 }}
+      transition={{ duration: 0.25 }}
       className="flex-1 flex flex-col pb-4"
     >
-      <div className="glass-panel p-5 mb-4 flex-1 flex flex-col">
+      <div className="card-glass p-5 sm:p-6 mb-4 flex-1 flex flex-col relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-kingdom-gold/60 to-transparent pointer-events-none"
+        />
+
         <div className="text-center mb-6">
-          <h2 className="font-display font-black text-2xl text-white tracking-widest uppercase mb-1">Create Profile</h2>
-          <p className="text-slate-400 text-xs font-bold uppercase tracking-wider">ออกแบบตัวละครของคุณ</p>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-kingdom-gold/15 border border-kingdom-gold/35 text-kingdom-gold text-[11px] font-bold tracking-wider uppercase mb-2">
+            <Sparkles size={12} strokeWidth={2} /> โปรไฟล์นักผจญภัย
+          </div>
+          <h2 className="font-display font-extrabold text-2xl text-kingdom-cream tracking-wide mb-1">
+            สร้างตัวละครของคุณ
+          </h2>
+          <p className="text-kingdom-lavender text-xs font-medium">
+            ตั้งชื่อเล่นและเลือกอวตารก่อนเข้าสู่อาณาจักร
+          </p>
         </div>
 
         <div className="mb-6 flex flex-col items-center">
-          <div className="w-full max-w-[240px]">
-            <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 block text-center">
+          <div className="w-full max-w-[280px]">
+            <label
+              htmlFor="partyhub-nickname-input"
+              className="text-[12px] font-bold text-kingdom-lavender mb-2 flex items-center justify-center gap-1.5"
+            >
+              <User size={14} strokeWidth={2} className="text-kingdom-gold" />
               1. ชื่อเล่น (Nickname)
             </label>
             <input
+              id="partyhub-nickname-input"
               type="text"
-              className="input-field text-center text-xl font-bold bg-slate-900 border-2 border-slate-700 h-14 focus:border-neon-pink focus:shadow-neon-pink transition-all"
-              placeholder="ใส่ชื่อ..."
+              className="input-field text-center text-lg font-bold h-14"
+              placeholder="ใส่ชื่อเล่นของคุณ..."
               value={nickname}
-              onChange={(e) => { setNickname(e.target.value); setError(''); }}
+              onChange={(e) => {
+                setNickname(e.target.value);
+                setError('');
+              }}
               enterKeyHint="done"
               autoComplete="nickname"
             />
@@ -57,10 +77,10 @@ const SetupStep: React.FC<SetupStepProps> = ({
         </div>
 
         <div className="flex-1 min-h-0">
-          <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 block text-center">
-            2. ปรับแต่ง Pixel Avatar
-          </label>
-          <div className="bg-slate-900/50 p-4 rounded-3xl border border-slate-700/50 shadow-inner">
+          <span className="text-[12px] font-bold text-kingdom-lavender mb-2 block text-center">
+            2. เลือกอวตารประจำตัว
+          </span>
+          <div className="bg-kingdom-deep/60 p-4 rounded-3xl border border-kingdom-lavender/20 shadow-inner">
             <AvatarPicker
               onSelect={handleAvatarSelect}
               currentSeed={avatarSeed}
@@ -73,22 +93,27 @@ const SetupStep: React.FC<SetupStepProps> = ({
       <AnimatePresence>
         {error && (
           <motion.div
-            initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
             className="mb-4 overflow-hidden"
+            role="alert"
           >
-            <div className="p-3 bg-red-900/40 border border-red-500/50 rounded-2xl flex items-center justify-center gap-3">
-              <span className="text-lg shrink-0">⚠️</span>
-              <p className="text-red-400 text-[13px] font-bold text-center">{error}</p>
+            <div className="p-3.5 bg-pink-950/70 border border-kingdom-pink/50 rounded-2xl flex items-center justify-center gap-2.5">
+              <AlertTriangle size={18} strokeWidth={2} className="text-kingdom-pink shrink-0" />
+              <p className="text-kingdom-cream text-[13px] font-bold text-center">{error}</p>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
       <button
-        className="btn btn-primary py-4 text-[16px] shadow-neon-blue mt-auto"
+        type="button"
+        className="btn btn-gold py-4 text-[16px] font-extrabold mt-auto"
         onClick={proceedToAction}
       >
-        เข้าสู่ระบบ <ArrowRight size={18} />
+        <span>เข้าสู่อาณาจักร</span>
+        <ArrowRight size={20} strokeWidth={2.5} />
       </button>
     </motion.section>
   );

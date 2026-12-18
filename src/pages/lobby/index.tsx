@@ -352,11 +352,11 @@ const Lobby: React.FC = () => {
               <div className="absolute inset-0 bg-gradient-to-b from-kingdom-gold/5 to-transparent pointer-events-none"></div>
               
               <motion.div 
-                animate={{ scale: [1, 1.07, 1] }}
+                animate={{ scale: [1, 1.06, 1] }}
                 transition={{ repeat: Infinity, duration: 2.6 }}
-                className="w-24 h-24 rounded-full bg-kingdom-midnight border-2 border-kingdom-gold flex-center shadow-gold text-5xl relative z-10"
+                className="w-24 h-24 rounded-full bg-kingdom-midnight border-2 border-kingdom-gold flex-center shadow-gold relative z-10"
               >
-                👑
+                <Crown size={40} strokeWidth={1.8} className="text-kingdom-gold" />
               </motion.div>
               <div className="text-center relative z-10">
                 <h2 className="font-display font-black text-2xl text-kingdom-cream tracking-wide mb-2">เตรียมพร้อมเข้าสู่อาณาจักร</h2>

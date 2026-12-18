@@ -1,8 +1,9 @@
 import React from 'react';
-import { Play, ShieldAlert, Shuffle } from 'lucide-react';
+import { Play, ShieldAlert, Shuffle, BookOpen } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { pickRandomEligibleGame } from './gamePicker';
+import { GameIcon } from '@/utils/kingdomIcons';
 
 export const gameCategories = [
   {
@@ -93,9 +94,11 @@ const GameSelector: React.FC<GameSelectorProps> = ({
               สุ่มเกม
             </button>
             <button 
+              type="button"
               onClick={() => { vibrateLight(); setShowTutorial(true); }}
-              className="text-[11px] font-bold text-neon-pink border border-neon-pink/50 rounded-full px-3 py-1 hover:bg-neon-pink/10 transition-colors uppercase tracking-wider"
+              className="text-[12px] font-bold text-kingdom-pink border border-kingdom-pink/45 rounded-full px-3.5 py-1.5 min-h-[36px] hover:bg-kingdom-pink/10 transition-colors inline-flex items-center gap-1.5"
             >
+              <BookOpen size={14} strokeWidth={2} />
               วิธีเล่น
             </button>
           </div>
@@ -120,9 +123,9 @@ const GameSelector: React.FC<GameSelectorProps> = ({
                   {selectedGame === game.id && (
                     <div className="absolute inset-0 bg-gradient-to-b from-kingdom-gold/12 to-transparent pointer-events-none"></div>
                   )}
-                  <span className="text-3xl relative z-10 drop-shadow-md">{game.icon}</span>
+                  <GameIcon gameId={game.id} size="lg" framed className="relative z-10" />
                   <span className="font-bold text-[13px] text-kingdom-cream relative z-10 text-center leading-tight">{game.name}</span>
-                  <span className="text-[10px] font-bold text-kingdom-lavender bg-kingdom-deep/80 border border-kingdom-lavender/15 px-2 py-0.5 rounded-md relative z-10">
+                  <span className="text-[11px] font-semibold text-kingdom-lavender bg-kingdom-deep/80 border border-kingdom-lavender/15 px-2 py-0.5 rounded-md relative z-10">
                     ขั้นต่ำ {game.minPlayers} คน
                   </span>
                 </button>

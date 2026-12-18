@@ -73,32 +73,40 @@ const PlayerList: React.FC<PlayerListProps> = ({
               </div>
 
               {p.isHost && (
-                <div className="absolute -top-2 -right-2 w-6 h-6 bg-slate-900 border border-neon-pink rounded-full flex-center text-[10px] shadow-neon-pink z-10">
-                  👑
+                <div
+                  title="Host ของห้อง"
+                  aria-label="Host ของห้อง"
+                  className="absolute -top-2 -right-2 w-7 h-7 bg-kingdom-deep border border-kingdom-gold rounded-full flex-center text-kingdom-gold shadow-gold z-10"
+                >
+                  <Crown size={13} strokeWidth={2.2} />
                 </div>
               )}
               {p.key === userNickname && (
-                <div className="absolute -bottom-2 bg-neon-blue text-slate-900 text-[9px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider z-10">
+                <div className="absolute -bottom-2 bg-kingdom-gold text-kingdom-deep text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wider z-10 shadow-soft">
                   YOU
                 </div>
               )}
 
               {isHost && !p.isHost && (
                 <button 
+                  type="button"
                   onClick={() => handleKickPlayer(p.key)} 
-                  title="เตะออกจากห้อง"
-                  className="absolute -top-2 -left-2 w-6 h-6 rounded-full bg-slate-900 border border-red-500 flex-center text-red-500 active:bg-red-900 z-10"
+                  aria-label={`เตะ ${p.name} ออกจากห้อง`}
+                  title={`เตะ ${p.name} ออกจากห้อง`}
+                  className="absolute -top-2 -left-2 w-7 h-7 rounded-full bg-kingdom-deep border border-kingdom-pink/70 flex-center text-kingdom-pink hover:bg-pink-950/80 active:scale-95 transition-all z-10"
                 >
-                  <X size={12} strokeWidth={3} />
+                  <X size={13} strokeWidth={2.5} />
                 </button>
               )}
               {isHost && !p.isHost && p.online !== false && onTransferHost && (
                 <button
+                  type="button"
                   onClick={() => onTransferHost(p.key)}
-                  title="โอนสิทธิ์ Host"
-                  className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-slate-900 border border-amber-400 flex-center text-amber-400 active:bg-amber-900/60 z-10"
+                  aria-label={`โอนสิทธิ์ Host ให้ ${p.name}`}
+                  title={`โอนสิทธิ์ Host ให้ ${p.name}`}
+                  className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-kingdom-deep border border-kingdom-gold flex-center text-kingdom-gold hover:bg-kingdom-royal active:scale-95 transition-all z-10 shadow-gold"
                 >
-                  <Crown size={11} strokeWidth={2.5} />
+                  <Crown size={13} strokeWidth={2.2} />
                 </button>
               )}
             </motion.div>

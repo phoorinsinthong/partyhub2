@@ -1,4 +1,5 @@
 export { default as GiantButton } from './GiantButton';
+export { default as IconButton } from './IconButton';
 export { default as NeonCard } from './NeonCard';
 export { default as LeaveConfirmModal } from './LeaveConfirmModal';
 export { default as EpicPopup } from './EpicPopup';
