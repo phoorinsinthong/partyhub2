@@ -1,8 +1,7 @@
 import { useState, useCallback } from 'react';
-import { ref, remove } from 'firebase/database';
 import { useNavigate } from 'react-router-dom';
-import { db } from '@/firebase';
-import { clearSession } from '@/components/core/ReconnectBanner';
+import { roomStore } from '@/store';
+import { clearSession } from '@/store/sessionStore';
 
 export function useGameLeave(roomId: string, userNickname: string) {
   const navigate = useNavigate();
@@ -13,7 +12,7 @@ export function useGameLeave(roomId: string, userNickname: string) {
   const confirmLeave = useCallback(async () => {
     setShowConfirm(false);
     try {
-      await remove(ref(db, `rooms/${roomId}/players/${userNickname}`));
+      await roomStore.leaveSeat(roomId, userNickname, false);
       // Clear only after the seat is really gone (same order as Lobby/GameRoom)
       // — clearing first meant a failed remove left us in the room with no way
       // to reconnect.

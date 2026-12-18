@@ -1,13 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ref, update, increment } from 'firebase/database';
-import { db } from '@/firebase';
 import { getRandomWord } from './insiderData';
-import { recordWin } from '@/components/features';
-import { recordPersonalWin, recordPersonalGame } from '@/components/features';
-import { useGameLeave } from '@/hooks';
+import { useGameLeave, useGameUpdate, useGameTimer, usePersonalOutcome } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate } from '@/hooks';
-import { useGameTimer } from '@/hooks';
+import { roomStore } from '@/store';
+import { completeGameRound } from '@/store/gameOutcome';
 import { useTranslation } from 'react-i18next';
 import { feedback } from '@/utils/feedback';
 
@@ -31,7 +27,6 @@ const TwentyQuestions = () => {
   const [showCategorySetting, setShowCategorySetting] = useState(true);
   const [confirmGuesser, setConfirmGuesser] = useState<string | null>(null);
   
-  const personalRecordedRef = useRef(false);
   const advancingRef = useRef(false);
   const voteRef = useRef(false);
   const backToLobbyRef = useRef(false);
@@ -83,11 +78,11 @@ const TwentyQuestions = () => {
     const scoreUpdates: Record<string, any> = {};
     if (caughtInsider) {
       nonHostPlayers.forEach(p => {
-        if (p !== insiderName && p !== guesser) scoreUpdates[p] = increment(2);
+        if (p !== insiderName && p !== guesser) scoreUpdates[p] = roomStore.adapter.increment(2);
       });
-      if (guesser && guesser !== insiderName) scoreUpdates[guesser] = increment(3);
+      if (guesser && guesser !== insiderName) scoreUpdates[guesser] = roomStore.adapter.increment(3);
     } else {
-      scoreUpdates[insiderName] = increment(3);
+      scoreUpdates[insiderName] = roomStore.adapter.increment(3);
     }
 
     const flatScoreUpdates: Record<string, any> = {};
@@ -122,9 +117,6 @@ const TwentyQuestions = () => {
 
   useEffect(() => {
     const phase = roomData?.gameData?.phase;
-    if (phase === 'waiting' || phase === 'reveal') {
-      personalRecordedRef.current = false;
-    }
     if (phase === 'voting') {
       feedback('newRound');
     } else {
@@ -136,17 +128,14 @@ const TwentyQuestions = () => {
     advancingRef.current = false;
   }, [roomData?.gameData?.phase]);
 
-  useEffect(() => {
-    const phase = roomData?.gameData?.phase;
-    if (phase !== 'finished' || personalRecordedRef.current) return;
-    personalRecordedRef.current = true;
-    recordPersonalGame('twentyquestions');
-    const scores = roomData?.gameData?.scores || {};
-    const sorted = Object.entries(scores).sort((a, b) => (b[1] as number) - (a[1] as number));
-    if (sorted.length > 0 && sorted[0][0] === userNickname && (sorted[0][1] as number) > 0) {
-      recordPersonalWin('twentyquestions');
-    }
-  }, [roomData?.gameData?.phase, roomData?.gameData?.scores, userNickname]);
+  const rawScores = roomData?.gameData?.scores || {};
+  const topScoreEntry = Object.entries(rawScores).sort((a, b) => (b[1] as number) - (a[1] as number))[0];
+  usePersonalOutcome({
+    gameId: 'twentyquestions',
+    isFinished: roomData?.gameData?.phase === 'finished',
+    didWin: Boolean(topScoreEntry && topScoreEntry[0] === userNickname && (topScoreEntry[1] as number) > 0),
+    roundKey: roomData?.gameData?.roundNumber,
+  });
 
   useEffect(() => {
     const phase = roomData?.gameData?.phase;
@@ -285,16 +274,16 @@ const TwentyQuestions = () => {
 
     try {
       if (roundNumber >= nonHostPlayers.length) {
-        // Gate the credit on the write landing — the latch resets below, so a
-        // failed save retries and an ungated credit would double-award.
-        const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'finished', usedWords: newUsedWords, timerEnd: null });
-        if (writeOk) {
-          feedback('victory');
-          const sortedScores = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
-          if (sortedScores.length > 0 && sortedScores[0][1] > 0) {
-            await recordWin(roomId, sortedScores[0][0], 'twentyquestions');
-          }
-        }
+        const sortedScores = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
+        const winners = sortedScores.length > 0 && (sortedScores[0][1] as number) > 0 ? [sortedScores[0][0]] : [];
+        const writeOk = await completeGameRound(
+          roomStore,
+          roomId || '',
+          'twentyquestions',
+          { phase: 'finished', usedWords: newUsedWords, timerEnd: null },
+          winners
+        );
+        if (writeOk) feedback('victory');
       } else {
         const nextInsider = nonHostPlayers[Math.floor(Math.random() * nonHostPlayers.length)];
         const wordObj = getRandomWord(newUsedWords, gameData.filterCategories || '');

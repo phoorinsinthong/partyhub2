@@ -1,7 +1,8 @@
 import React from 'react';
-import { Play, ShieldAlert } from 'lucide-react';
+import { Play, ShieldAlert, Shuffle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import { pickRandomEligibleGame } from './gamePicker';
 
 export const gameCategories = [
   {
@@ -66,21 +67,38 @@ const GameSelector: React.FC<GameSelectorProps> = ({
 }) => {
   const navigate = useNavigate();
 
+  const handleRandomPick = () => {
+    vibrateLight();
+    const picked = pickRandomEligibleGame(allGames, Math.max(1, playersCount), selectedGame);
+    if (picked) {
+      setSelectedGame(picked.id);
+    }
+  };
+
   return (
     <section className="flex flex-col gap-4 flex-1">
       <div className="glass-panel p-5 space-y-5 flex-1 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-32 h-32 bg-neon-blue/5 rounded-full blur-3xl pointer-events-none"></div>
         
-        <div className="flex-between">
+        <div className="flex-between gap-2">
           <h3 className="font-display font-black text-[15px] text-white uppercase tracking-widest flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-neon-blue animate-pulse"></span> Select Game
           </h3>
-          <button 
-            onClick={() => { vibrateLight(); setShowTutorial(true); }}
-            className="text-[11px] font-bold text-neon-pink border border-neon-pink/50 rounded-full px-3 py-1 hover:bg-neon-pink/10 transition-colors uppercase tracking-wider"
-          >
-            วิธีเล่น
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleRandomPick}
+              className="text-[11px] font-bold text-neon-blue border border-neon-blue/50 rounded-full px-3 py-1 hover:bg-neon-blue/10 active:scale-95 transition-all flex items-center gap-1"
+            >
+              <Shuffle size={12} />
+              สุ่มเกม
+            </button>
+            <button 
+              onClick={() => { vibrateLight(); setShowTutorial(true); }}
+              className="text-[11px] font-bold text-neon-pink border border-neon-pink/50 rounded-full px-3 py-1 hover:bg-neon-pink/10 transition-colors uppercase tracking-wider"
+            >
+              วิธีเล่น
+            </button>
+          </div>
         </div>
 
         {gameCategories.map((category) => (

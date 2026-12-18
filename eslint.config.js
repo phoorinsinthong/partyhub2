@@ -30,4 +30,12 @@ export default tseslint.config(
       '@typescript-eslint/ban-ts-comment': 'off'
     },
   },
+  {
+    // Core room/connection/navigation layer: missing deps cause stale closures
+    // and false kicks to Home (e.g. omitted roomMissing).
+    files: ['src/contexts/**/*.{ts,tsx}', 'src/hooks/**/*.{ts,tsx}', 'src/pages/**/*.{ts,tsx}'],
+    rules: {
+      'react-hooks/exhaustive-deps': 'error',
+    },
+  },
 )

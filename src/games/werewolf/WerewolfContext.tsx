@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useRef, useEffect, ReactNod
 import { useTranslation } from 'react-i18next';
 import { useGame } from '@/contexts/GameContext';
 import { useGameUpdate } from '@/hooks';
-import { useGameState } from '@/hooks';
+import { roomStore } from '@/store';
 import { WOLF_ROLES } from './werewolfLogic';
 import { ROLES } from './werewolfData';
 
@@ -42,7 +42,13 @@ export const WerewolfProvider: React.FC<{ children: ReactNode }> = ({ children }
   const { t } = useTranslation();
   const { roomId, roomData, userNickname, isHost } = useGame();
   const { errorMsg, setErrorMsg } = useGameUpdate(roomId);
-  const { updateRoom } = useGameState(roomId || '');
+  const updateRoom = React.useCallback(
+    async (updates: Record<string, unknown>) => {
+      if (!roomId) return false;
+      return roomStore.patchRoom(roomId, updates);
+    },
+    [roomId]
+  );
   
   const gameData = roomData?.gameData || {};
   const wwData = gameData.wwData || {};

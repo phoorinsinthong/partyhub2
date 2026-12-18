@@ -1,19 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Copy, Check } from 'lucide-react';
-import { ref, update, remove } from 'firebase/database';
-import { db } from '@/firebase';
-import { motion } from 'framer-motion';
-import { usePresence, usePlayerCleanup, useHostPromotedToast } from '@/hooks';
+import { ArrowLeft, Copy, Check, QrCode, X, Link2, Crown } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { roomStore } from '@/store';
+import { motion, AnimatePresence } from 'framer-motion';
+import { buildInviteUrl } from '@/utils/inviteLink';
+import { useRoomMembership, useHostPromotedToast, useHaptics } from '@/hooks';
 import { Scoreboard } from '@/components/features';
 import PersonalStats from '@/components/features/PersonalStats';
 import { ConnectionIndicator } from '@/components/core';
-import { saveSession, clearSession } from '@/components/core/ReconnectBanner';
-import { safeGetItem } from '@/utils/safeStorage';
+import { clearSession } from '@/store/sessionStore';
 import { EpicPopup } from '@/components/ui';
 import SmartTutorialOverlay, { TutorialStep } from '@/components/features/SmartTutorialOverlay';
-import { useGame } from '@/contexts/GameContext';
-import { useHaptics } from '@/hooks';
 
 import PlayerList from './PlayerList';
 import GameSelector, { allGames } from './GameSelector';
@@ -21,90 +19,44 @@ import GameSelector, { allGames } from './GameSelector';
 const Lobby: React.FC = () => {
   const { roomId } = useParams<{ roomId: string }>();
   const navigate = useNavigate();
-  const { roomData, userNickname, isHost, isLoading, roomMissing, setRoomId, setUserNickname } = useGame();
+  const leavingRef = useRef(false);
+  const { roomData, userNickname, isHost } = useRoomMembership({ roomId, leavingRef });
   const { vibrateLight, vibrateMedium, vibrateHeavy, vibrateSuccess } = useHaptics();
   
   const [selectedGame, setSelectedGame] = useState('drinking');
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [showInviteQR, setShowInviteQR] = useState(false);
+  const [transferTarget, setTransferTarget] = useState<string | null>(null);
   const [leaveError, setLeaveError] = useState('');
   const [showTutorial, setShowTutorial] = useState(false);
   const [startingPopup, setStartingPopup] = useState(false);
 
-  const leavingRef = useRef(false);
   const startingRef = useRef(false);
   const startingNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startingHandledRef = useRef(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showHostPromotedToast = useHostPromotedToast();
 
-  // Set roomId in context
+  // Handle transition into game when room starts playing
   useEffect(() => {
-    setRoomId(roomId || null);
-  }, [roomId, setRoomId]);
-
-  const effectiveNickname = userNickname || safeGetItem('nickname');
-
-  useEffect(() => {
-    if (!userNickname && effectiveNickname) {
-      setUserNickname(effectiveNickname);
-    }
-  }, [userNickname, effectiveNickname, setUserNickname]);
-
-  usePresence(roomId || '', effectiveNickname || '', isHost);
-  usePlayerCleanup(roomId || '');
-
-  useEffect(() => {
-    if (!effectiveNickname && !isLoading) { navigate('/'); return; }
-  }, [effectiveNickname, navigate, isLoading]);
-
-  useEffect(() => {
-    if (roomId && effectiveNickname) saveSession(roomId, effectiveNickname);
-  }, [roomId, effectiveNickname]);
-
-  // Handle navigation and status sync
-  useEffect(() => {
-    if (leavingRef.current) return;
-    
-    // Bounce only when the live subscription has PROVEN the room absent —
-    // `roomData === null` alone also covers "subscribed, first snapshot still
-    // in flight", and treating that as missing ejected players mid-join.
-    if (!roomData && roomMissing && roomId) {
-      navigate('/');
-      return;
-    }
-
-    if (roomData) {
-      if (userNickname && roomData.players) {
-        const playerKeys = Object.keys(roomData.players);
-        const isPlayerInRoom = playerKeys.some(k => k.toLowerCase() === userNickname.toLowerCase());
-        if (playerKeys.length > 0 && !isPlayerInRoom) {
-          clearSession();
-          navigate('/', { state: { kicked: true } });
-          return;
+    if (leavingRef.current || !roomData) return;
+    if (roomData.status === 'playing' || roomData.status === 'finished') {
+      if (!isHost) {
+        if (!startingHandledRef.current) {
+          startingHandledRef.current = true;
+          setTimeout(() => setStartingPopup(true), 0);
+          vibrateSuccess();
+          startingNavTimerRef.current = setTimeout(() => {
+            startingNavTimerRef.current = null;
+            navigate(`/game/${roomId}`);
+          }, 1500);
         }
-      }
-      
-      if (roomData.status === 'playing' || roomData.status === 'finished') {
-        if (!isHost) {
-          // Show the "Game Start" popup once, then hop into the game. A ref
-          // gates this because roomData echoes re-run the effect before any
-          // setState lands — the old state-based gate stacked several 1.5s
-          // navigation timers and vibration bursts per echo.
-          if (!startingHandledRef.current) {
-            startingHandledRef.current = true;
-            setTimeout(() => setStartingPopup(true), 0);
-            vibrateSuccess();
-            startingNavTimerRef.current = setTimeout(() => {
-              startingNavTimerRef.current = null;
-              navigate(`/game/${roomId}`);
-            }, 1500);
-          }
-        } else {
-          navigate(`/game/${roomId}`);
-        }
+      } else {
+        navigate(`/game/${roomId}`);
       }
     }
-  }, [roomData, isLoading, roomId, navigate, userNickname, isHost, vibrateSuccess]);
+  }, [roomData, roomId, navigate, isHost, vibrateSuccess]);
 
   useEffect(() => () => {
     if (startingNavTimerRef.current) clearTimeout(startingNavTimerRef.current);
@@ -115,12 +67,7 @@ const Lobby: React.FC = () => {
     startingRef.current = true;
     vibrateSuccess();
     try {
-      const now = Date.now();
-      await update(ref(db, `rooms/${roomId}`), { 
-        status: 'playing', 
-        currentGame: selectedGame, 
-        gameData: { status: 'waiting', startTime: now } 
-      });
+      if (roomId) await roomStore.startGame(roomId, selectedGame);
     } catch (error: any) {
       console.error("Start Game Error:", error);
       setLeaveError(`Start failed: ${error.message}`);
@@ -134,8 +81,9 @@ const Lobby: React.FC = () => {
     leavingRef.current = true;
     vibrateMedium();
     try {
-      if (isHost) await remove(ref(db, `rooms/${roomId}`));
-      else if (userNickname) await remove(ref(db, `rooms/${roomId}/players/${userNickname}`));
+      if (roomId && (isHost || userNickname)) {
+        await roomStore.leaveSeat(roomId, userNickname || '', isHost);
+      }
       // Clear the session only once the seat is really gone — clearing before
       // the write meant a failed remove left us in the room with no way to
       // reconnect.
@@ -152,8 +100,37 @@ const Lobby: React.FC = () => {
   const handleKickPlayer = async (name: string) => { 
     if (isHost && roomId) {
       vibrateHeavy();
-      await remove(ref(db, `rooms/${roomId}/players/${name}`)); 
+      await roomStore.kickPlayer(roomId, name);
     }
+  };
+
+  const handleConfirmTransferHost = async () => {
+    if (!isHost || !roomId || !userNickname || !transferTarget) return;
+    const target = transferTarget;
+    setTransferTarget(null);
+    vibrateMedium();
+    const res = await roomStore.transferHost(roomId, userNickname, target);
+    if (!res.ok) {
+      const msg =
+        res.reason === 'target_offline'
+          ? 'โอนสิทธิ์ไม่ได้ ผู้เล่นคนนี้กำลังออฟไลน์'
+          : res.reason === 'gm_game_locked'
+            ? 'ไม่สามารถโอนสิทธิ์ Host ระหว่างเกม GM ได้'
+            : 'โอนสิทธิ์ Host ไม่สำเร็จ ลองอีกครั้ง';
+      setLeaveError(msg);
+      vibrateHeavy();
+      setTimeout(() => setLeaveError(''), 3000);
+    }
+  };
+
+  const inviteUrl = roomId ? buildInviteUrl(roomId) : '';
+
+  const copyInviteLink = () => {
+    if (!inviteUrl) return;
+    vibrateLight();
+    navigator.clipboard.writeText(inviteUrl).catch(() => {});
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
   };
 
   const copyRoomCode = () => {
@@ -220,21 +197,118 @@ const Lobby: React.FC = () => {
         </div>
       )}
       
-      <div className="flex-between py-2 mb-2">
+      <div className="flex-between py-2 mb-2 gap-2">
         <button className="btn py-2 px-3.5 min-h-[44px] text-[13px] bg-slate-800 border-slate-700 text-slate-300 hover:text-white" onClick={handleLeaveRoom}>
           <ArrowLeft size={16} />
           {isHost ? 'ปิดห้อง' : 'ออก'}
         </button>
 
-        <button
-          onClick={copyRoomCode}
-          className="flex items-center gap-3 glass-panel px-4 py-2 active:scale-95 transition-transform border-neon-pink/50 shadow-[0_0_10px_rgba(255,20,147,0.2)]"
-        >
-          <span className="text-[10px] text-neon-pink font-bold uppercase tracking-widest">CODE</span>
-          <span className="text-[20px] font-black text-white tracking-[0.2em] font-display">{roomId}</span>
-          {copied ? <Check size={16} className="text-neon-green" /> : <Copy size={14} className="text-slate-400" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={copyRoomCode}
+            className="flex items-center gap-3 glass-panel px-4 py-2 active:scale-95 transition-transform border-neon-pink/50 shadow-[0_0_10px_rgba(255,20,147,0.2)]"
+          >
+            <span className="text-[10px] text-neon-pink font-bold uppercase tracking-widest">CODE</span>
+            <span className="text-[20px] font-black text-white tracking-[0.2em] font-display">{roomId}</span>
+            {copied ? <Check size={16} className="text-neon-green" /> : <Copy size={14} className="text-slate-400" />}
+          </button>
+          <button
+            onClick={() => { vibrateLight(); setShowInviteQR(true); }}
+            title="ชวนเพื่อนด้วย QR / ลิงก์"
+            className="w-11 h-11 rounded-2xl bg-slate-800 border border-neon-blue/50 flex-center text-neon-blue active:scale-95 transition-transform shadow-sm"
+          >
+            <QrCode size={18} />
+          </button>
+        </div>
       </div>
+
+      <AnimatePresence>
+        {showInviteQR && roomId && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex-center p-6 bg-slate-950/80 backdrop-blur-sm"
+            onClick={() => setShowInviteQR(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.92 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.92 }}
+              className="bg-slate-900 border border-slate-700 rounded-3xl p-6 w-full max-w-[320px] flex flex-col items-center gap-4 relative"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() => setShowInviteQR(false)}
+                className="absolute top-4 right-4 w-8 h-8 rounded-xl bg-slate-800 flex-center text-slate-400 hover:text-white"
+              >
+                <X size={16} />
+              </button>
+              <div className="text-center">
+                <p className="text-[11px] font-bold text-neon-blue uppercase tracking-widest">Invite to Room</p>
+                <p className="text-2xl font-black font-display tracking-[0.25em] text-white mt-0.5">{roomId}</p>
+              </div>
+              <div className="bg-white p-4 rounded-2xl shadow-lg">
+                <QRCodeSVG value={inviteUrl} size={184} />
+              </div>
+              <p className="text-[12px] text-slate-400 text-center">ให้เพื่อนสแกน QR เพื่อเข้าห้องนี้ทันทีไม่ต้องพิมพ์รหัส</p>
+              <button
+                onClick={copyInviteLink}
+                className="btn btn-primary w-full py-3 text-[14px] flex-center gap-2"
+              >
+                {copiedLink ? <Check size={16} /> : <Link2 size={16} />}
+                {copiedLink ? 'คัดลอกลิงก์แล้ว!' : 'คัดลอกลิงก์เชิญ'}
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {transferTarget && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex-center p-6 bg-slate-950/80 backdrop-blur-sm"
+            onClick={() => setTransferTarget(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.92 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.92 }}
+              className="bg-slate-900 border border-amber-400/50 rounded-2xl p-6 w-full max-w-[300px] flex flex-col gap-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex flex-col items-center gap-2 text-center">
+                <div className="w-12 h-12 rounded-2xl bg-amber-400/15 border border-amber-400/40 flex-center text-amber-400">
+                  <Crown size={22} />
+                </div>
+                <p className="font-bold text-[15px] text-white leading-relaxed">
+                  โอนสิทธิ์ Host ให้ <span className="text-amber-300">{transferTarget}</span>?
+                </p>
+                <p className="text-[12px] text-slate-400">
+                  {transferTarget} จะเป็นผู้เลือกเกมและคุมห้องแทนคุณทันที
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  className="bg-slate-800 border border-slate-700 text-slate-300 font-bold rounded-xl py-3 flex-1 text-[14px]"
+                  onClick={() => setTransferTarget(null)}
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  className="bg-amber-400 text-slate-950 font-black rounded-xl py-3 flex-1 text-[14px]"
+                  onClick={handleConfirmTransferHost}
+                >
+                  โอนสิทธิ์
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="flex-center gap-3 mb-4 flex-wrap">
         <div className="inline-flex items-center gap-2 bg-slate-800 border border-neon-blue/50 rounded-full px-4 py-2 shadow-neon-blue">
@@ -250,7 +324,8 @@ const Lobby: React.FC = () => {
         playersList={playersList} 
         userNickname={userNickname} 
         isHost={isHost} 
-        handleKickPlayer={handleKickPlayer} 
+        handleKickPlayer={handleKickPlayer}
+        onTransferHost={isHost ? (name) => { vibrateLight(); setTransferTarget(name); } : undefined}
       />
 
       {isHost ? (

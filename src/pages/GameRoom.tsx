@@ -1,19 +1,16 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ref, update, remove } from 'firebase/database';
 import { motion, AnimatePresence } from 'framer-motion';
-import { db } from '@/firebase';
+import { roomStore } from '@/store';
 import { RefreshCw, LogOut, Crown, ArrowLeftRight } from 'lucide-react';
-import { usePresence, usePlayerCleanup, useHostPromotedToast } from '@/hooks';
+import { useRoomMembership, useHostPromotedToast } from '@/hooks';
 import { GameGuide } from '@/components/features';
 import { Scoreboard } from '@/components/features';
 import { ConnectionIndicator } from '@/components/core';
-import { saveSession, clearSession } from '@/components/core/ReconnectBanner';
+import { clearSession } from '@/store/sessionStore';
 import { GAME_NAMES, GAME_ICONS } from '@/utils/gameData';
 import { fireConfetti } from '@/utils/confetti';
 import { GAME_COMPONENTS } from '@/utils/gameRegistry';
-import { safeGetItem } from '@/utils/safeStorage';
-import { useGame } from '@/contexts/GameContext';
 import { ErrorBoundary } from '@/components/core';
 
 const PARTY_GAMES = ['drinking', 'truthordare', 'neverhaveiever', 'target', 'wouldyourather', 'wordbomb', 'mathrace'];
@@ -57,7 +54,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({ message, onConfirm, onCance
 const GameRoom: React.FC = () => {
   const { roomId } = useParams<{ roomId: string }>();
   const navigate = useNavigate();
-  const { roomData, userNickname, isHost, isLoading, roomMissing, setRoomId, setUserNickname } = useGame();
+  const { roomData, userNickname, isHost } = useRoomMembership({ roomId });
   
   const [restartingOverlay, setRestartingOverlay] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{ message: string; onConfirm: () => void } | null>(null);
@@ -66,57 +63,11 @@ const GameRoom: React.FC = () => {
   const prevPhaseRef = useRef<string | null>(null);
   const showHostPromotedToast = useHostPromotedToast();
 
-  // Set roomId in context
   useEffect(() => {
-    setRoomId(roomId || null);
-  }, [roomId, setRoomId]);
-
-  const effectiveNickname = userNickname || safeGetItem('nickname');
-
-  useEffect(() => {
-    if (!userNickname && effectiveNickname) {
-      setUserNickname(effectiveNickname);
+    if (roomData?.status === 'waiting') {
+      navigate(`/lobby/${roomId}`);
     }
-  }, [userNickname, effectiveNickname, setUserNickname]);
-
-  usePresence(roomId || '', effectiveNickname || '', isHost);
-  usePlayerCleanup(roomId || '');
-
-  useEffect(() => {
-    if (!effectiveNickname && !isLoading) { navigate('/'); return; }
-  }, [effectiveNickname, navigate, isLoading]);
-
-  useEffect(() => {
-    if (roomId && effectiveNickname) saveSession(roomId, effectiveNickname);
-  }, [roomId, effectiveNickname]);
-
-  // Handle navigation and session cleanup based on room state. Same rule as
-  // the lobby: bounce only once roomMissing proves absence — a null roomData
-  // here is usually just the first snapshot still in flight.
-  useEffect(() => {
-    if (!roomData && roomMissing && roomId) {
-      clearSession();
-      navigate('/');
-      return;
-    }
-    
-    if (roomData) {
-      if (userNickname && roomData.players) {
-        const playerKeys = Object.keys(roomData.players);
-        const isPlayerInRoom = playerKeys.some(k => k.toLowerCase() === userNickname.toLowerCase());
-        if (playerKeys.length > 0 && !isPlayerInRoom) {
-          clearSession();
-          navigate('/', { state: { kicked: true } });
-          return;
-        }
-      }
-      
-      if (roomData.status === 'waiting') {
-        navigate(`/lobby/${roomId}`);
-        return;
-      }
-    }
-  }, [roomData, isLoading, roomId, navigate, userNickname]);
+  }, [roomData?.status, roomId, navigate]);
 
   // Show "restarting" overlay + confetti on game finish
   useEffect(() => {
@@ -152,7 +103,7 @@ const GameRoom: React.FC = () => {
       onConfirm: async () => {
         setConfirmAction(null);
         try {
-          await update(ref(db, `rooms/${roomId}`), { status: 'waiting', currentGame: null, gameData: null });
+          if (roomId) await roomStore.returnToLobby(roomId);
           navigate(`/lobby/${roomId}`);
         } catch {
           showActionError('เกิดข้อผิดพลาด ลองอีกครั้ง');
@@ -167,7 +118,7 @@ const GameRoom: React.FC = () => {
       onConfirm: async () => {
         setConfirmAction(null);
         try {
-          await remove(ref(db, `rooms/${roomId}/players/${userNickname}`));
+          if (roomId && userNickname) await roomStore.leaveSeat(roomId, userNickname, false);
           // Clear only after the seat is really gone — clearing first meant a
           // failed remove left us in the room with no reconnect option.
           clearSession();
@@ -183,11 +134,7 @@ const GameRoom: React.FC = () => {
     if (!isHost) return;
     setShowGameSwitcher(false);
     try {
-      const now = Date.now();
-      await update(ref(db, `rooms/${roomId}`), { 
-        currentGame: gameId, 
-        gameData: { status: 'waiting', startTime: now } 
-      });
+      if (roomId) await roomStore.switchGame(roomId, gameId);
     } catch {
       showActionError('เปลี่ยนเกมไม่สำเร็จ');
     }

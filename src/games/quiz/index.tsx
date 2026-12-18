@@ -1,13 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ref, update, increment } from 'firebase/database';
-import { db } from '@/firebase';
 import { useTranslation } from 'react-i18next';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate } from '@/hooks';
-import { useGameTimer } from '@/hooks';
+import { useGameUpdate, useGameTimer, useGameLeave, useActionGuard } from '@/hooks';
+import { roomStore } from '@/store';
+import { completeGameRound } from '@/store/gameOutcome';
 import { getShuffledQuestions } from './quizData';
-import { recordWin } from '@/components/features';
-import { useGameLeave } from '@/hooks';
 import { feedback } from '@/utils/feedback';
 import { LogOut } from 'lucide-react';
 
@@ -26,11 +23,6 @@ const Quiz: React.FC = () => {
   
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [showResult, setShowResult] = useState(false);
-  
-  const answerSubmittingRef = useRef(false);
-  const advancingRef = useRef(false);
-  const startQuizRef = useRef(false);
-  const playAgainRef = useRef(false);
 
   const gameData = roomData?.gameData || {};
   const { timeLeft } = useGameTimer(gameData.timerEnd);
@@ -44,6 +36,11 @@ const Quiz: React.FC = () => {
   const phase = gameData.phase || 'waiting';
   const question = questions[currentQ];
   const usedQuestionIds = gameData.usedQuestionIds || [];
+
+  const { runGuarded: runSubmitAnswer } = useActionGuard(`${phase}:${currentQ}`);
+  const { runGuarded: runAdvance } = useActionGuard(`${phase}:${currentQ}`);
+  const { runGuarded: runStartQuiz } = useActionGuard(phase);
+  const { runGuarded: runPlayAgain } = useActionGuard(phase);
 
   const prevQRef = useRef(currentQ);
   useEffect(() => {
@@ -71,15 +68,14 @@ const Quiz: React.FC = () => {
   if (!roomData) return null;
 
   const handleStartQuiz = async () => {
-    if (!isHost || startQuizRef.current) return;
-    startQuizRef.current = true;
-    feedback('gameStart');
-    const qs = getShuffledQuestions(TOTAL_QUESTIONS, usedQuestionIds);
-    const newUsedIds = [...usedQuestionIds, ...qs.map(q => q._idx).filter(i => i !== undefined)];
-    const initScores = {};
-    players.forEach((p) => { initScores[p] = 0; });
+    if (!isHost) return;
+    await runStartQuiz(async () => {
+      feedback('gameStart');
+      const qs = getShuffledQuestions(TOTAL_QUESTIONS, usedQuestionIds);
+      const newUsedIds = [...usedQuestionIds, ...qs.map(q => q._idx).filter(i => i !== undefined)];
+      const initScores: Record<string, number> = {};
+      players.forEach((p) => { initScores[p] = 0; });
 
-    try {
       await safeUpdate(`rooms/${roomId}/gameData`, {
         phase: 'playing',
         questions: qs,
@@ -89,52 +85,32 @@ const Quiz: React.FC = () => {
         timerEnd: Date.now() + (QUESTION_TIME * 1000),
         usedQuestionIds: newUsedIds,
       });
-    } finally {
-      startQuizRef.current = false;
-    }
+    });
   };
 
   const handleAnswer = async (choiceIdx: number) => {
-    if (selectedAnswer !== null) return;
-    if (phase !== 'playing') return;
-    if (answerSubmittingRef.current) return;
-    answerSubmittingRef.current = true;
+    if (selectedAnswer !== null || phase !== 'playing' || !roomId) return;
+    await runSubmitAnswer(async () => {
+      setSelectedAnswer(choiceIdx);
+      const isCorrect = choiceIdx === question.answer;
+      if (isCorrect) feedback('success');
+      else feedback('error');
 
-    setSelectedAnswer(choiceIdx);
-    const isCorrect = choiceIdx === question.answer;
-    if (isCorrect) feedback('success');
-    else feedback('error');
-    
-    const points = isCorrect ? 10 + timeLeft : 0;
-
-    try {
-      // Answer + score in ONE multi-path write — two separate updates left a
-      // window where a disconnect recorded an answer without its points, so
-      // the per-answer chip and the total score disagreed.
-      await update(ref(db, `rooms/${roomId}/gameData`), {
+      const points = isCorrect ? 10 + timeLeft : 0;
+      await roomStore.patchGameData(roomId, {
         [`answers/${currentQ}/${userNickname}`]: { choice: choiceIdx, correct: isCorrect, points },
-        ...(isCorrect ? { [`scores/${userNickname}`]: increment(points) } : {}),
+        ...(isCorrect ? { [`scores/${userNickname}`]: roomStore.adapter.increment(points) } : {}),
       });
-    } finally {
-      answerSubmittingRef.current = false;
-    }
+    });
   };
 
   const handleNextQuestion = async () => {
-    if (!isHost) return;
-    if (advancingRef.current) return;
-    advancingRef.current = true;
-    try {
+    if (!isHost || !roomId) return;
+    await runAdvance(async () => {
       if (currentQ + 1 >= questions.length) {
-        // Gate the credit on the write landing — the latch resets below, so a
-        // failed save retries and an ungated credit would double-award.
-        const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'finished', timerEnd: null });
-        if (writeOk) {
-          const sortedScores = Object.entries(scores).sort((a, b) => (b[1] as number) - (a[1] as number));
-          if (sortedScores.length > 0 && (sortedScores[0][1] as number) > 0) {
-            await recordWin(roomId, sortedScores[0][0], 'quiz');
-          }
-        }
+        const sortedScores = Object.entries(scores).sort((a, b) => (b[1] as number) - (a[1] as number));
+        const winners = sortedScores.length > 0 && (sortedScores[0][1] as number) > 0 ? [sortedScores[0][0]] : [];
+        await completeGameRound(roomStore, roomId, 'quiz', { phase: 'finished', timerEnd: null }, winners);
       } else {
         await safeUpdate(`rooms/${roomId}/gameData`, {
           currentQuestion: currentQ + 1,
@@ -142,20 +118,17 @@ const Quiz: React.FC = () => {
           [`answers/${currentQ + 1}`]: null,
         });
       }
-    } finally {
-      advancingRef.current = false;
-    }
+    });
   };
 
   const handlePlayAgain = async () => {
-    if (!isHost || playAgainRef.current) return;
-    playAgainRef.current = true;
-    const qs = getShuffledQuestions(TOTAL_QUESTIONS, usedQuestionIds);
-    const newUsedIds = [...usedQuestionIds, ...qs.map(q => q._idx).filter(i => i !== undefined)];
-    const initScores = {};
-    players.forEach((p) => { initScores[p] = 0; });
+    if (!isHost) return;
+    await runPlayAgain(async () => {
+      const qs = getShuffledQuestions(TOTAL_QUESTIONS, usedQuestionIds);
+      const newUsedIds = [...usedQuestionIds, ...qs.map(q => q._idx).filter(i => i !== undefined)];
+      const initScores: Record<string, number> = {};
+      players.forEach((p) => { initScores[p] = 0; });
 
-    try {
       await safeUpdate(`rooms/${roomId}/gameData`, {
         phase: 'playing',
         questions: qs,
@@ -165,14 +138,12 @@ const Quiz: React.FC = () => {
         timerEnd: Date.now() + (QUESTION_TIME * 1000),
         usedQuestionIds: newUsedIds,
       });
-    } finally {
-      playAgainRef.current = false;
-    }
+    });
   };
 
   const handleBackToLobby = async () => {
-    if (!isHost) return;
-    await safeUpdate(`rooms/${roomId}`, { status: 'waiting', currentGame: null, gameData: null });
+    if (!isHost || !roomId) return;
+    await roomStore.returnToLobby(roomId);
   };
 
   if (phase === 'waiting') {

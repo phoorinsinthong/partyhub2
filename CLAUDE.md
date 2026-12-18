@@ -1,60 +1,30 @@
 # Party Hub
 
-Party game web app for playing with friends in real-time.
+Real-time multiplayer party game web app (Thai UI, frontend-only React + Vite + Firebase Realtime Database).
 
-## Tech Stack
+## Navigation Pointers
 
-- **Frontend**: React + Vite + Tailwind CSS + Framer Motion
-- **Routing**: React Router (HashRouter), base path `/partyhub/`
-- **Backend**: Firebase Realtime Database + Anonymous Auth
-- **Deployment**: GitHub Pages at `https://phoorinsinthong.github.io/partyhub2/`
-- **PWA**: vite-plugin-pwa with service worker
+- **Domain language & constraints**: `CONTEXT.md` (read before renaming concepts or changing room/player lifecycle).
+- **Room subscription & state**: `src/contexts/GameContext.tsx` (owns `roomData`, `roomMissing`, `isHost` — pages must guard bounces on `!roomData && roomMissing`).
+- **Presence, host takeover & cleanup**: `src/hooks/usePresence.ts` (`usePresence`, `usePlayerCleanup`).
+- **Firebase security rules contract**: `firebase-rules.json` — **must stay in sync with every client write** (`hostDisconnectedAt`, `joinedAt`, `createdAt`, `players/$name/uid`). Changing a client write shape without updating `firebase-rules.json` (and deploying via `firebase deploy --only database`) causes silent `PERMISSION_DENIED` failures in production.
+- **Room entry & pages**: `src/pages/home/index.tsx`, `src/pages/lobby/index.tsx`, `src/pages/GameRoom.tsx`.
+- **Game registry**: `src/utils/gameRegistry.tsx` and `src/utils/gameData.ts` (verified against Lobby selector by `npm run check:games`).
+- **Firebase init & auth**: `src/firebase.ts` (`authReady` promise; anonymous auth required by rules).
 
-## Project Structure
+## Gotchas & Conventions
 
-```
-src/
-  pages/         Home.jsx, Lobby.jsx
-  games/         One file per game (Drinking, Spyfall, TargetNumber, Werewolf, TruthOrDare, Quiz, Drawing, WouldYouRather, WordBomb, NeverHaveIEver, Taboo, MathRace, TwentyQuestions)
-  components/    Shared UI (AvatarPicker, Scoreboard, PersonalStats, ReconnectBanner, etc.)
-  hooks/         usePresence, usePlayerCleanup
-  utils/         avatars, rateLimit, feedback, gameData files
-  firebase.js    Firebase init + authReady promise
-public/          Static assets, icons, favicon.svg (pixel Rockman style)
-```
+- Use `serverTimestamp()` for `createdAt` and `joinedAt` writes so client clock skew never trips `firebase-rules.json` validation.
+- `recordWin(roomId, winnerName, gameId)` expects an English `gameId` (e.g. `'drawing'`, `'quiz'`, `'spyfall'`).
+- Guard async Firebase actions against double-tap with a ref (e.g. `advancingRef` / `startingRef`), and guard `useEffect` win-recording on `phase === 'finished'` with `personalRecordedRef`.
+- Core room/hook/page files enforce `react-hooks/exhaustive-deps` as an ESLint error (`eslint.config.js`).
 
-## Firebase
+## Verification Commands
 
-- Config via `.env` (VITE_FIREBASE_* vars)
-- Anonymous auth required — rules enforce `auth != null` for all reads/writes
-- `authReady` promise in `firebase.js` resolves after signInAnonymously (5s timeout)
-- Database path: `rooms/{code}` with players, gameData, scores
-- Room code: 4-char uppercase alphanumeric
-
-## Key Patterns
-
-- `recordWin(roomId, winnerName, gameId)` — gameId is always English (e.g. 'drawing', 'quiz', 'spyfall')
-- Personal stats use `useEffect` watching game phase === 'finished' with a `personalRecordedRef` guard to prevent double-recording
-- `advancingRef` pattern prevents double-tap on async Firebase actions
-- Room cleanup: probabilistic (33% of clients) + age-based + host disconnect detection
-- Rate limiting: 3 room creates per 60s, 10 joins per 60s
-
-## Games (13 total)
-
-drinking, spyfall, target, werewolf, truthordare, quiz, drawing, wouldyourather, wordbomb, neverhaveiever, taboo, mathrace, twentyquestions
-
-## Dev Commands
+See `package.json` for all scripts; before shipping changes run:
 
 ```bash
-npm run dev        # Vite dev server at http://localhost:5173/partyhub/
-npm run build      # Production build to dist/
-npm run preview    # Preview production build
+npm run lint && npm run check:smoke && npm run check:games && npm test -- --run && npm run build
 ```
-Deploy: อัตโนมัติผ่าน GitHub Actions (push ถึง `main` → deploy ขึ้น GitHub Pages) — ดู `.github/workflows/deploy.yml`
 
-## Notes
-
-- All UI text is in Thai
-- Lobby game list in `src/pages/Lobby.jsx` must match game component routing in App.jsx
-- Drawing game has custom mode where drawer types their own word
-- manifest.json path warning in dev is benign (Vite base path doubling)
+Deploy to GitHub Pages runs automatically on push to `main` (`.github/workflows/deploy.yml`). Firebase RTDB rules (`firebase-rules.json`) must be deployed separately with `firebase deploy --only database`.

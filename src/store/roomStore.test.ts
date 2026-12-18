@@ -1,0 +1,154 @@
+import { describe, it, expect } from 'vitest';
+import { createInMemoryRoomAdapter } from './inMemoryRoomAdapter';
+import { createRoomStore } from './roomStore';
+
+describe('RoomStore (via InMemoryRoomAdapter)', () => {
+  it('creates a room, retries colliding codes, and validates against rules', async () => {
+    const adapter = createInMemoryRoomAdapter({
+      rooms: {
+        TAKEN: { host: 'Old', status: 'waiting', createdAt: Date.now(), players: {} },
+      },
+    });
+    adapter.authUid = 'uid-alice';
+    const store = createRoomStore(adapter);
+
+    const codes = ['TAKEN', 'ABCD'];
+    let idx = 0;
+    const res = await store.createRoom({
+      nickname: 'Alice',
+      avatar: 'seed1',
+      avatarColor: 'grad1',
+      codeGenerator: () => codes[idx++],
+    });
+
+    expect(res).toEqual({ ok: true, roomId: 'ABCD', uid: 'uid-alice' });
+    expect(adapter.writeErrors).toEqual([]);
+    expect(adapter.data.rooms.ABCD.host).toBe('Alice');
+    expect(adapter.data.rooms.ABCD.players.Alice.isHost).toBe(true);
+    expect(adapter.data.rooms.ABCD.players.Alice.uid).toBe('uid-alice');
+  });
+
+  it('joins a seat, blocks hijacking another UID seat, and preserves host on rejoin', async () => {
+    const adapter = createInMemoryRoomAdapter();
+    adapter.authUid = 'uid-alice';
+    const store = createRoomStore(adapter);
+
+    await store.createRoom({
+      nickname: 'Alice',
+      avatar: 's1',
+      avatarColor: 'g1',
+      codeGenerator: () => 'ROOM',
+    });
+
+    // Bob joins with his own UID
+    adapter.authUid = 'uid-bob';
+    const bobJoin = await store.joinSeat({
+      roomId: 'ROOM',
+      nickname: 'Bob',
+      avatar: 's2',
+      avatarColor: 'g2',
+    });
+    expect(bobJoin).toEqual({ ok: true, uid: 'uid-bob', isHost: false });
+
+    // Eve tries to steal Alice's nickname
+    adapter.authUid = 'uid-eve';
+    const hijack = await store.joinSeat({
+      roomId: 'ROOM',
+      nickname: 'Alice',
+      avatar: 's3',
+      avatarColor: 'g3',
+    });
+    expect(hijack).toEqual({ ok: false, reason: 'name_taken' });
+
+    // Alice rejoins with her own UID — preserves isHost: true!
+    adapter.authUid = 'uid-alice';
+    const aliceRejoin = await store.joinSeat({
+      roomId: 'ROOM',
+      nickname: 'Alice',
+      avatar: 's1',
+      avatarColor: 'g1',
+    });
+    expect(aliceRejoin).toEqual({ ok: true, uid: 'uid-alice', isHost: true });
+    expect(adapter.data.rooms.ROOM.players.Alice.isHost).toBe(true);
+  });
+
+  it('transitions room lifecycle: startGame -> recordWin -> switchGame -> returnToLobby -> leaveSeat', async () => {
+    const adapter = createInMemoryRoomAdapter();
+    adapter.authUid = 'uid-alice';
+    const store = createRoomStore(adapter);
+
+    await store.createRoom({
+      nickname: 'Alice',
+      avatar: 's1',
+      avatarColor: 'g1',
+      codeGenerator: () => 'PLAY',
+    });
+
+    await store.startGame('PLAY', 'spyfall');
+    expect(adapter.data.rooms.PLAY.status).toBe('playing');
+    expect(adapter.data.rooms.PLAY.currentGame).toBe('spyfall');
+
+    const ok = await store.recordWin('PLAY', 'Alice', 'spyfall');
+    expect(ok).toBe(true);
+    expect(adapter.data.rooms.PLAY.scoreboard.Alice.wins).toBe(1);
+    expect(adapter.data.rooms.PLAY.scoreboard.Alice.games.spyfall).toBe(1);
+
+    await store.switchGame('PLAY', 'quiz');
+    expect(adapter.data.rooms.PLAY.currentGame).toBe('quiz');
+
+    await store.returnToLobby('PLAY');
+    expect(adapter.data.rooms.PLAY.status).toBe('waiting');
+    expect(adapter.data.rooms.PLAY.gameData).toBeUndefined();
+
+    await store.leaveSeat('PLAY', 'Alice', true);
+    expect(adapter.data.rooms.PLAY).toBeUndefined();
+  });
+
+  it('transferHost hands Host to an online Player atomically and rejects invalid transfers', async () => {
+    const now = Date.now();
+    const adapter = createInMemoryRoomAdapter({
+      rooms: {
+        HOST: {
+          host: 'Alice',
+          status: 'waiting',
+          createdAt: now,
+          currentGame: 'spyfall',
+          hostDisconnectedAt: now - 5000,
+          players: {
+            Alice: { name: 'Alice', isHost: true, online: true, uid: 'uid-alice' },
+            Bob: { name: 'Bob', isHost: false, online: true, uid: 'uid-bob' },
+            Cara: { name: 'Cara', isHost: false, online: false, uid: 'uid-cara' },
+          },
+        },
+        WOLF: {
+          host: 'Alice',
+          status: 'playing',
+          createdAt: now,
+          currentGame: 'werewolf',
+          players: {
+            Alice: { name: 'Alice', isHost: true, online: true, uid: 'uid-alice' },
+            Bob: { name: 'Bob', isHost: false, online: true, uid: 'uid-bob' },
+          },
+        },
+      },
+    });
+    const store = createRoomStore(adapter);
+
+    // Non-host cannot transfer
+    expect(await store.transferHost('HOST', 'Bob', 'Cara')).toEqual({ ok: false, reason: 'not_host' });
+
+    // Cannot transfer to an offline player
+    expect(await store.transferHost('HOST', 'Alice', 'Cara')).toEqual({ ok: false, reason: 'target_offline' });
+
+    // Cannot transfer mid-game during GM games
+    expect(await store.transferHost('WOLF', 'Alice', 'Bob')).toEqual({ ok: false, reason: 'gm_game_locked' });
+
+    // Valid transfer to online player succeeds atomically
+    expect(await store.transferHost('HOST', 'Alice', 'Bob')).toEqual({ ok: true });
+    expect(adapter.writeErrors).toEqual([]);
+    expect(adapter.data.rooms.HOST.host).toBe('Bob');
+    expect(adapter.data.rooms.HOST.hostDisconnectedAt).toBeUndefined();
+    expect(adapter.data.rooms.HOST.players.Bob.isHost).toBe(true);
+    expect(adapter.data.rooms.HOST.players.Alice.isHost).toBe(false);
+  });
+});

@@ -1,22 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { ref, onValue, runTransaction, remove } from 'firebase/database';
-import { db } from '@/firebase';
+import { roomStore } from '@/store';
 import { Trophy, X, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GAME_NAMES } from '@/utils/gameData';
 
 export async function recordWin(roomId, winnerName, gameName) {
-  // Transaction on the per-player node: a read-modify-write here used to lose
-  // increments whenever two wins landed close together (e.g. team games that
-  // credit several players in one round).
-  const scoreRef = ref(db, `rooms/${roomId}/scoreboard/${winnerName}`);
-  await runTransaction(scoreRef, (current) => {
-    const next = current || { wins: 0, games: {} };
-    next.wins = (next.wins || 0) + 1;
-    next.games = next.games || {};
-    next.games[gameName] = (next.games[gameName] || 0) + 1;
-    return next;
-  });
+  await roomStore.recordWin(roomId, winnerName, gameName);
 }
 
 const MEDALS = ['1st', '2nd', '3rd'];
@@ -27,16 +16,15 @@ const Scoreboard = ({ roomId, isHost = false }) => {
   const [confirmReset, setConfirmReset] = useState(false);
 
   const handleReset = async () => {
-    await remove(ref(db, `rooms/${roomId}/scoreboard`));
+    if (roomId) await roomStore.resetScoreboard(roomId);
     setConfirmReset(false);
     setIsOpen(false);
   };
 
   useEffect(() => {
     if (!roomId) return;
-    const unsub = onValue(ref(db, `rooms/${roomId}/scoreboard`), (snap) => {
-      if (!snap.exists()) { setScores([]); return; }
-      const data = snap.val();
+    const unsub = roomStore.adapter.subscribe(`rooms/${roomId}/scoreboard`, (exists, data) => {
+      if (!exists || !data) { setScores([]); return; }
       const list = Object.entries(data)
         .map(([name, info]) => ({ name, wins: info.wins || 0, games: info.games || {} }))
         .sort((a, b) => b.wins - a.wins);

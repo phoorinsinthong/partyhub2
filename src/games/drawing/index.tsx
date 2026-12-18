@@ -1,22 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ref, update, onValue, increment } from 'firebase/database';
-import { db } from '@/firebase';
 import { Eraser, RotateCcw, Send, Trophy, Pencil, LogOut, Share2 } from 'lucide-react';
 import { getRandomWord } from './drawingLogic';
 import { useTranslation } from 'react-i18next';
 import { TimerDisplay } from '@/components/game-ui';
 import { feedback } from '@/utils/feedback';
-import { recordWin } from '@/components/features';
-import { recordPersonalWin, recordPersonalGame } from '@/components/features';
-import { useGameLeave } from '@/hooks';
-import { useGameTimer } from '@/hooks';
-import { useTurnNotification } from '@/hooks';
-import { LeaveConfirmModal } from '@/components/ui';
+import { useGameLeave, useGameTimer, useTurnNotification, useGameUpdate, useActionGuard, usePersonalOutcome } from '@/hooks';
+import { LeaveConfirmModal, NeonCard, GiantButton } from '@/components/ui';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate } from '@/hooks';
-import { NeonCard } from '@/components/ui';
-import { GiantButton } from '@/components/ui';
+import { roomStore } from '@/store';
+import { completeGameRound } from '@/store/gameOutcome';
 import DrawingWaitingPhase from './DrawingWaitingPhase';
 import DrawingGuessingPhase from './DrawingGuessingPhase';
 import DrawingPlayingPhase from './DrawingPlayingPhase';
@@ -43,13 +36,8 @@ const Drawing: React.FC = () => {
   
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const personalRecordedRef = useRef(false);
   const nextRoundRef = useRef(false);
-  const guessRef = useRef(false);
-  const chooseWordRef = useRef(false);
-  const endRoundRef = useRef(false);
   const allCorrectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const timerFiredRef = useRef(false);
   const lastPointRef = useRef(null);
   const shareCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -81,8 +69,35 @@ const Drawing: React.FC = () => {
   const isDrawer = userNickname === currentDrawer;
   const hasGuessedCorrectly = guesses[userNickname || '']?.correct;
 
-  const { timeLeft } = useGameTimer(timerEnd);
+  const resetKey = `${round}:${phase}`;
+  const { runGuarded: runGuess } = useActionGuard(resetKey);
+  const { runGuarded: runChooseWord } = useActionGuard(resetKey);
+  const { runGuarded: runEndRound } = useActionGuard(resetKey);
+
+  const handleEndRound = useCallback(async () => {
+    await runEndRound(async () => {
+      await safeUpdate(`rooms/${roomId}/gameData`, {
+        phase: 'roundEnd',
+        roundEndedAt: Date.now(),
+      });
+    });
+  }, [roomId, safeUpdate, runEndRound]);
+
+  const handleTimerExpire = useCallback(() => {
+    feedback('timeUp');
+    if (isHost) handleEndRound();
+  }, [isHost, handleEndRound]);
+
+  const { timeLeft } = useGameTimer(timerEnd, handleTimerExpire);
   useTurnNotification(isDrawer, phase);
+
+  const topScoreEntry = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1])[0];
+  usePersonalOutcome({
+    gameId: 'drawing',
+    isFinished: phase === 'finished',
+    didWin: Boolean(topScoreEntry && topScoreEntry[0] === userNickname && (topScoreEntry[1] as number) > 0),
+    roundKey: round,
+  });
 
   const renderErrorToast = () => errorMsg ? (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-4 py-2 rounded-2xl font-bold text-sm shadow-xl">
@@ -114,11 +129,9 @@ const Drawing: React.FC = () => {
   };
 
   const handleChooseWord = async (word: string) => {
-    if (chooseWordRef.current) return;
-    chooseWordRef.current = true;
-    setShowWordChoices(false);
-    feedback('newRound');
-    try {
+    await runChooseWord(async () => {
+      setShowWordChoices(false);
+      feedback('newRound');
       await safeUpdate(`rooms/${roomId}`, { drawingStrokes: [] });
       await safeUpdate(`rooms/${roomId}/gameData`, {
         phase: 'playing',
@@ -126,22 +139,18 @@ const Drawing: React.FC = () => {
         guesses: {},
         roundStartedAt: Date.now(),
       });
-    } finally {
-      chooseWordRef.current = false;
-    }
+    });
   };
 
   const handleGuess = async () => {
     const text = guess.trim();
     if (!text || isDrawer || hasGuessedCorrectly) return;
-    if (guessRef.current) return;
-    guessRef.current = true;
-    setGuess('');
+    await runGuess(async () => {
+      setGuess('');
 
-    const isCorrect = text.toLowerCase() === currentWord.toLowerCase() ||
-                      text === currentWord;
+      const isCorrect = text.toLowerCase() === currentWord.toLowerCase() ||
+                        text === currentWord;
 
-    try {
       if (isCorrect) {
         feedback('correctGuess');
         const timeBonus = Math.max(0, timeLeft);
@@ -152,52 +161,30 @@ const Drawing: React.FC = () => {
           text, correct: true, points,
         });
         await safeUpdate(`rooms/${roomId}/gameData/scores`, {
-          [userNickname!]: increment(points),
-          [currentDrawer]: increment(drawerPoints),
+          [userNickname!]: roomStore.adapter.increment(points),
+          [currentDrawer]: roomStore.adapter.increment(drawerPoints),
         });
       } else {
         await safeUpdate(`rooms/${roomId}/gameData/guesses/${userNickname}`, {
           text, correct: false, points: 0,
         });
       }
-    } finally {
-      guessRef.current = false;
-    }
-  };
-
-  const handleEndRound = async () => {
-    if (endRoundRef.current) return;
-    endRoundRef.current = true;
-    try {
-      await safeUpdate(`rooms/${roomId}/gameData`, {
-        phase: 'roundEnd',
-        roundEndedAt: Date.now(),
-      });
-    } finally {
-      endRoundRef.current = false;
-    }
+    });
   };
 
   const handleNextRound = async () => {
-    if (!isHost || nextRoundRef.current) return;
+    if (!isHost || !roomId || nextRoundRef.current) return;
     nextRoundRef.current = true;
     const drawerOrder = gameData.drawerOrder || players;
     const nextRound = round + 1;
 
     try {
-      // safeUpdate never rejects (it swallows errors into a toast), so a plain
-      // catch here was dead code and a failed write left the latch stuck true —
-      // dead button for the rest of the session. Gate on its result instead.
       let writeOk = true;
       if (nextRound >= drawerOrder.length) {
-        writeOk = await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'finished' });
-        if (writeOk) {
-          feedback('victory');
-          const sortedScores = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
-          if (sortedScores.length > 0 && (sortedScores[0][1] as number) > 0) {
-            await recordWin(roomId!, sortedScores[0][0], 'drawing');
-          }
-        }
+        const sortedScores = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
+        const winners = sortedScores.length > 0 && (sortedScores[0][1] as number) > 0 ? [sortedScores[0][0]] : [];
+        writeOk = await completeGameRound(roomStore, roomId, 'drawing', { phase: 'finished' }, winners);
+        if (writeOk) feedback('victory');
       } else {
         writeOk = await safeUpdate(`rooms/${roomId}/gameData`, {
           phase: 'choosing',
@@ -209,9 +196,6 @@ const Drawing: React.FC = () => {
           roundStartedAt: 0,
         });
       }
-      // Allow a retry after a failed write. On success the latch stays set —
-      // clearing it here (before the Firebase echo swaps the UI) let a fast
-      // double-tap run this handler twice and record the win twice.
       if (!writeOk) nextRoundRef.current = false;
     } catch {
       nextRoundRef.current = false;
@@ -225,8 +209,8 @@ const Drawing: React.FC = () => {
   };
 
   const handleBackToLobby = async () => {
-    if (!isHost) return;
-    await safeUpdate(`rooms/${roomId}`, { status: 'waiting', currentGame: null, gameData: null });
+    if (!isHost || !roomId) return;
+    await roomStore.returnToLobby(roomId);
   };
 
   const localPathsRef = useRef<any[]>(localPaths);
@@ -289,49 +273,17 @@ const Drawing: React.FC = () => {
   }, [handleDrawStart, handleDrawMove, handleDrawEnd]);
 
   useEffect(() => {
-    if (phase === 'waiting' || phase === 'playing' || phase === 'choosing') personalRecordedRef.current = false;
-  }, [phase]);
-
-  useEffect(() => {
-    if (phase !== 'finished' || personalRecordedRef.current) return;
-    personalRecordedRef.current = true;
-    recordPersonalGame('drawing');
-    const sorted = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
-    if (sorted.length > 0 && sorted[0][0] === userNickname && (sorted[0][1] as number) > 0) {
-      recordPersonalWin('drawing');
-    }
-  }, [phase, scores, userNickname]);
-
-  useEffect(() => {
     if (phase !== 'playing' || !roundStartedAt) return;
-
     if (timeLeft <= 5 && timeLeft > 0) {
       feedback('countdown');
     }
-
-    // Guard against a stale timeLeft===0 on the commit where the playing-phase
-    // echo lands (useGameTimer defers setTimeLeft by a tick, and this effect
-    // runs before that deferred update applies): without the wall-clock check
-    // every round ended the instant the word was chosen. The 1.5s slack also
-    // covers the interval latching 0 up to ~1s before the deadline (floor
-    // rounding) — without it the latch would leave the round stuck at 0:00.
-    const reallyExpired = Date.now() >= roundStartedAt + roundTime * 1000 - 1500;
-    if (timeLeft === 0 && !reallyExpired) return;
-
-    if (timeLeft === 0) {
-      feedback('timeUp');
-      if (isHost && !timerFiredRef.current) {
-        timerFiredRef.current = true;
-        handleEndRound();
-      }
-    }
-  }, [phase, roundStartedAt, isHost, timeLeft, roundTime]);
+  }, [phase, roundStartedAt, timeLeft]);
 
   useEffect(() => {
-    if (phase !== 'playing') return;
-    const unsub = onValue(ref(db, `rooms/${roomId}/drawingStrokes`), (snap) => {
-      if (!snap.exists()) { setLocalPaths([]); return; }
-      setLocalPaths(snap.val() || []);
+    if (phase !== 'playing' || !roomId) return;
+    const unsub = roomStore.adapter.subscribe<any[]>(`rooms/${roomId}/drawingStrokes`, (exists, val) => {
+      if (!exists || !val) { setLocalPaths([]); return; }
+      setLocalPaths(val);
     });
     return () => unsub();
   }, [roomId, phase, round]);
@@ -449,12 +401,7 @@ const Drawing: React.FC = () => {
   }, [phase, localPaths]);
 
   useEffect(() => {
-    guessRef.current = false;
-    chooseWordRef.current = false;
     nextRoundRef.current = false;
-    // Re-arm the round-timeout latch — without this, only round 1 could ever
-    // end via timeout and later rounds stalled at 0:00.
-    timerFiredRef.current = false;
     setTimeout(() => setHasRerolled(false), 0);
     if (allCorrectTimerRef.current) {
       clearTimeout(allCorrectTimerRef.current);

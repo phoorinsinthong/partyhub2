@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { ref, onValue, DatabaseReference } from 'firebase/database';
-import { db } from '@/firebase';
+import { roomStore as defaultRoomStore, type RoomStore } from '@/store';
+import { safeGetItem } from '@/utils/safeStorage';
 
 export interface Player {
   name: string;
@@ -36,13 +36,12 @@ interface GameContextType {
 
 const GameContext = createContext<GameContextType | undefined>(undefined);
 
-export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+export const GameProvider: React.FC<{ children: ReactNode; store?: RoomStore }> = ({
+  children,
+  store = defaultRoomStore,
+}) => {
   const [roomId, setRoomId] = useState<string | null>(null);
-  // try/catch: blocked-storage browsers throw on any touch and this runs
-  // during the provider's first render.
-  const [userNickname, setUserNickname] = useState<string | null>(() => {
-    try { return localStorage.getItem('nickname'); } catch { return null; }
-  });
+  const [userNickname, setUserNickname] = useState<string | null>(() => safeGetItem('nickname'));
   const [roomData, setRoomData] = useState<RoomData | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   // True only once the live subscription has PROVEN the room absent (empty
@@ -55,52 +54,53 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const isHost = roomData?.host === userNickname;
 
   useEffect(() => {
-    if (!roomId) {
-      if (roomData !== null) setTimeout(() => setRoomData(null), 0);
-      if (isLoading) setTimeout(() => setIsLoading(false), 0);
-      if (roomMissing) setTimeout(() => setRoomMissing(false), 0);
-      return;
-    }
+    if (!roomId) return;
 
-    const roomRef = ref(db, `rooms/${roomId}`);
-
-    const unsubscribe = onValue(roomRef, (snapshot) => {
-      setTimeout(() => {
-        if (snapshot.exists()) {
-          setRoomData(snapshot.val() as RoomData);
+    let active = true;
+    const unsubscribe = store.subscribeRoom(
+      roomId,
+      (exists, value) => {
+        if (!active) return;
+        if (exists && value) {
+          setRoomData(value);
           setError(null);
-          if (roomMissing) setRoomMissing(false);
+          setRoomMissing(false);
         } else {
           setRoomData(null);
           setRoomMissing(true);
           setError('Room not found');
         }
         setIsLoading(false);
-      }, 0);
-    }, (err) => {
-      console.error('Firebase sync error:', err);
-      // Deliberately NOT marking roomMissing here: transient errors
-      // (offline blips, brief rule rejections) must not eject players;
-      // a genuinely deleted room arrives as an empty snapshot above.
-      setError('Connection lost');
-      setIsLoading(false);
-    });
+      },
+      (err) => {
+        if (!active) return;
+        console.error('Firebase sync error:', err);
+        // Deliberately NOT marking roomMissing here: transient errors
+        // (offline blips, brief rule rejections) must not eject players;
+        // a genuinely deleted room arrives as an empty snapshot above.
+        setError('Connection lost');
+        setIsLoading(false);
+      }
+    );
 
     return () => {
-      // Detach only OUR listener — bare off(roomRef) removed every listener at
-      // rooms/{roomId}, including useGameState's identical-path subscription
-      // (masked today only by child-before-parent teardown order).
+      active = false;
       unsubscribe();
     };
-  }, [roomId]);
+  }, [roomId, store]);
 
   const updateRoomId = (id: string | null) => {
     if (id !== roomId) {
       setRoomId(id);
       if (id) {
+        setRoomData(null);
         setIsLoading(true);
         // A "missing" verdict belongs to the PREVIOUS room — never carry it
         // into the next one or its pre-snapshot window would look absent too.
+        setRoomMissing(false);
+      } else {
+        setRoomData(null);
+        setIsLoading(false);
         setRoomMissing(false);
       }
     }

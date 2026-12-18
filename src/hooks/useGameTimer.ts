@@ -1,19 +1,29 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
+function computeRemainingSeconds(timerEnd: number | null): number {
+  if (!timerEnd) return 0;
+  return Math.max(0, Math.floor((timerEnd - Date.now()) / 1000));
+}
+
 /**
- * Reusable game timer hook.
- * Reads `timerEnd` from Firebase gameData and counts down.
- *
- * @param timerEnd - Unix timestamp when timer expires
- * @param onExpire - Callback when timer hits 0
- * @returns {{ timeLeft, formatTime, isUrgent, isExpired }}
+ * Deepened game timer hook.
+ * Reads `timerEnd` from Room gameData and counts down synchronously on
+ * `timerEnd` transitions (zero stale-0 frames across Phase/turn changes),
+ * latching `onExpire` once per `timerEnd` with deferred handoff across
+ * Host-migration gaps.
  */
 export function useGameTimer(timerEnd: number | null, onExpire: (() => void) | null = null) {
-  const [timeLeft, setTimeLeft] = useState(() => {
-    if (!timerEnd) return 0;
-    return Math.max(0, Math.floor((timerEnd - Date.now()) / 1000));
-  });
-  const expiredRef = useRef(false);
+  const [snapshot, setSnapshot] = useState<{ end: number | null; seconds: number }>(() => ({
+    end: timerEnd,
+    seconds: computeRemainingSeconds(timerEnd),
+  }));
+
+  // Derive synchronously when `timerEnd` changes so callers never observe a
+  // stale `0` frame from the previous Phase/turn.
+  const timeLeft =
+    snapshot.end === timerEnd ? snapshot.seconds : computeRemainingSeconds(timerEnd);
+
+  const expiredForRef = useRef<number | null>(null);
   const onExpireRef = useRef(onExpire);
   // Expiry reached while no callback existed (host migration gap); holds the
   // timerEnd it belongs to so a stale pending can't fire into a new timer.
@@ -34,54 +44,51 @@ export function useGameTimer(timerEnd: number | null, onExpire: (() => void) | n
 
   useEffect(() => {
     pendingExpireRef.current = null;
+
     if (!timerEnd) {
-      setTimeout(() => {
-        setTimeLeft(0);
-      }, 0);
-      expiredRef.current = false;
+      expiredForRef.current = null;
       return;
     }
 
-    expiredRef.current = false;
+    const triggerExpiryOnce = () => {
+      if (expiredForRef.current === timerEnd) return;
+      expiredForRef.current = timerEnd;
+      if (!onExpireRef.current) {
+        pendingExpireRef.current = timerEnd;
+        return;
+      }
+      onExpireRef.current();
+    };
 
-    // Set initial time correctly when timerEnd changes
-    const now = Date.now();
-    const initialDiff = Math.max(0, Math.floor((timerEnd - now) / 1000));
-    setTimeout(() => {
-      setTimeLeft(initialDiff);
-    }, 0);
+    const initialDiff = computeRemainingSeconds(timerEnd);
+    if (initialDiff === 0) {
+      triggerExpiryOnce();
+      return;
+    }
 
     const interval = setInterval(() => {
-      const now = Date.now();
-      const diff = Math.max(0, Math.floor((timerEnd - now) / 1000));
-      
-      setTimeLeft(prev => {
-        if (prev !== diff) return diff;
-        return prev;
-      });
+      const diff = computeRemainingSeconds(timerEnd);
+      setSnapshot((prev) =>
+        prev.end === timerEnd && prev.seconds === diff ? prev : { end: timerEnd, seconds: diff }
+      );
 
-      if (diff === 0 && !expiredRef.current) {
-        // Latch and stop polling as soon as the timer is dead. If onExpire
-        // isn't mounted yet (host migration gap) remember the expiry so it is
-        // delivered when a callback appears, instead of polling at 1Hz forever.
-        expiredRef.current = true;
+      if (diff === 0) {
         clearInterval(interval);
-        if (!onExpireRef.current) {
-          pendingExpireRef.current = timerEnd;
-          return;
-        }
-        onExpireRef.current();
+        triggerExpiryOnce();
       }
     }, 1000);
 
     return () => clearInterval(interval);
   }, [timerEnd]);
 
-  const formatTime = useCallback((seconds = timeLeft) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  }, [timeLeft]);
+  const formatTime = useCallback(
+    (seconds = timeLeft) => {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    },
+    [timeLeft]
+  );
 
   return {
     timeLeft,

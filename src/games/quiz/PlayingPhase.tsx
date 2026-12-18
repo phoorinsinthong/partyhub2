@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { CheckCircle, XCircle, Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -46,16 +46,8 @@ const PlayingPhase: React.FC<PlayingPhaseProps> = ({
 }) => {
   const { t } = useTranslation();
 
-  // To handle showResult automatically if timeLeft <= 0
-  const seenLiveTimeRef = useRef(false);
   useEffect(() => {
-    // This component mounts exactly when the playing phase begins — one flush
-    // BEFORE useGameTimer's deferred setTimeLeft lands — so the first timeLeft
-    // it sees is a stale 0. Latching showResult off that froze every question
-    // in result mode instantly. Only trust expiry after a live countdown
-    // (>0) has actually been observed.
-    if (timeLeft > 0) seenLiveTimeRef.current = true;
-    if (timeLeft <= 0 && seenLiveTimeRef.current && !showResult) {
+    if (timeLeft <= 0 && !showResult) {
       setShowResult(true);
     }
   }, [timeLeft, showResult, setShowResult]);

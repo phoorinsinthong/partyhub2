@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getRandomCategories } from './wordBombData';
-import { recordWin } from '@/components/features';
-import { recordPersonalWin, recordPersonalGame } from '@/components/features';
-import { useGameLeave } from '@/hooks';
-import { useTurnNotification } from '@/hooks';
+import { useGameLeave, useTurnNotification, useGameUpdate, useGameTimer, useActionGuard, usePersonalOutcome } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate } from '@/hooks';
-import { useGameTimer } from '@/hooks';
+import { roomStore } from '@/store';
+import { completeGameRound } from '@/store/gameOutcome';
 import { feedback } from '@/utils/feedback';
 import { WaitingPhase } from './WaitingPhase';
 import { PlayingPhase } from './PlayingPhase';
@@ -64,72 +61,55 @@ const WordBomb: React.FC = () => {
 
   const [exploding, setExploding] = useState(false);
   const explodedRef = useRef(false);
-  const advancingRef = useRef(false);
-  const personalRecordedRef = useRef(false);
+  const { runGuarded: runAdvance } = useActionGuard(`${currentTurnIndex}:${phase}`);
 
-  useEffect(() => {
-    if (phase === 'waiting' || phase === 'playing') {
-      personalRecordedRef.current = false;
-    }
-  }, [phase]);
-
-  useEffect(() => {
-    advancingRef.current = false;
-  }, [currentTurnIndex, phase]);
-
-  useEffect(() => {
-    if (phase !== 'finished' || isHost || personalRecordedRef.current) return;
-    personalRecordedRef.current = true;
-    recordPersonalGame('wordbomb');
-    const survivors = turnOrder.filter((p: string) => !eliminated.includes(p));
-    if (survivors[0] === userNickname) recordPersonalWin('wordbomb');
-  }, [phase, isHost, turnOrder, eliminated, userNickname]);
+  const survivors = turnOrder.filter((p: string) => !eliminated.includes(p));
+  usePersonalOutcome({
+    gameId: 'wordbomb',
+    isFinished: phase === 'finished' && !isHost,
+    didWin: survivors[0] === userNickname,
+    roundKey: roundNumber,
+  });
 
   const handleBombExplode = useCallback(async () => {
-    if (!isHost || phase !== 'playing') return;
-    if (advancingRef.current) return;
-    advancingRef.current = true;
+    if (!isHost || phase !== 'playing' || !roomId) return;
+    await runAdvance(async () => {
+      const currentPlayer = turnOrder[currentTurnIndex] || '';
+      const currentLives = lives[currentPlayer] ?? MAX_LIVES;
+      const newLives = Math.max(0, currentLives - 1);
+      const newLivesMap = { ...lives, [currentPlayer]: newLives };
 
-    const currentPlayer = turnOrder[currentTurnIndex] || '';
-    const currentLives = lives[currentPlayer] ?? MAX_LIVES;
-    const newLives = Math.max(0, currentLives - 1);
-    const newLivesMap = { ...lives, [currentPlayer]: newLives };
+      const newEliminated = [...eliminated];
+      let newPhase = 'playing';
 
-    const newEliminated = [...eliminated];
-    let newPhase = 'playing';
+      if (newLives <= 0 && !newEliminated.includes(currentPlayer)) {
+        newEliminated.push(currentPlayer);
+      }
 
-    if (newLives <= 0 && !newEliminated.includes(currentPlayer)) {
-      newEliminated.push(currentPlayer);
-    }
+      const nextSurvivors = turnOrder.filter((p: string) => !newEliminated.includes(p));
+      if (nextSurvivors.length <= 1) {
+        newPhase = 'finished';
+      }
 
-    const survivors = turnOrder.filter((p: string) => !newEliminated.includes(p));
-    if (survivors.length <= 1) {
-      newPhase = 'finished';
-    }
-
-    const nextTurnIndex = getNextTurnIndex(currentTurnIndex, turnOrder, newEliminated);
-    const newDuration = randomBombTime();
-
-    try {
-      const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, {
+      const nextTurnIndex = getNextTurnIndex(currentTurnIndex, turnOrder, newEliminated);
+      const newDuration = randomBombTime();
+      const updates = {
         lives: newLivesMap,
         eliminated: newEliminated,
         phase: newPhase,
         currentTurnIndex: nextTurnIndex,
         bombTime: newDuration,
         timerEnd: Date.now() + (newDuration * 1000),
-      });
-      // Credit only what actually persisted — on a failed write the latch
-      // resets below and the next expiry retries; an ungated credit here
-      // double-awarded the win.
-      if (writeOk && newPhase === 'finished') {
-        const winner = survivors[0] || null;
-        if (winner) await recordWin(roomId || '', winner, 'wordbomb');
+      };
+
+      if (newPhase === 'finished') {
+        const winner = nextSurvivors[0];
+        await completeGameRound(roomStore, roomId, 'wordbomb', updates, winner ? [winner] : []);
+      } else {
+        await safeUpdate(`rooms/${roomId}/gameData`, updates);
       }
-    } finally {
-      advancingRef.current = false;
-    }
-  }, [isHost, phase, lives, turnOrder, currentTurnIndex, eliminated, roomId, safeUpdate]);
+    });
+  }, [isHost, phase, lives, turnOrder, currentTurnIndex, eliminated, roomId, safeUpdate, runAdvance]);
 
   const { timeLeft } = useGameTimer(gameData.timerEnd, isHost ? handleBombExplode : null);
 
@@ -145,19 +125,11 @@ const WordBomb: React.FC = () => {
     }
 
     if (timeLeft > 0) {
-      // A live countdown means the host advanced past the last explosion:
-      // re-arm so later turns blow up too, and fade out the previous blast.
       explodedRef.current = false;
       if (exploding) setTimeout(() => setExploding(false), 400);
     }
 
-    // Guard against the stale timeLeft===0 frame on the commit where the
-    // playing phase begins (useGameTimer defers setTimeLeft, and `phase` in
-    // the deps re-runs this effect right then): only play the blast when the
-    // wall clock agrees the bomb really blew.
-    const te = gameData.timerEnd;
-    const reallyExpired = typeof te === 'number' && te > 0 && Date.now() >= te - 1500;
-    if (timeLeft === 0 && reallyExpired && !explodedRef.current) {
+    if (timeLeft === 0 && gameData.timerEnd && !explodedRef.current) {
       explodedRef.current = true;
       setExploding(true);
       feedback('timeUp');
@@ -168,35 +140,30 @@ const WordBomb: React.FC = () => {
 
   const handleCorrectAnswer = async () => {
     if (!isHost) return;
-    if (advancingRef.current) return;
-    advancingRef.current = true;
-    const nextIdx = getNextTurnIndex(currentTurnIndex, turnOrder, eliminated);
-    const newDuration = randomBombTime();
-    try {
+    await runAdvance(async () => {
+      const nextIdx = getNextTurnIndex(currentTurnIndex, turnOrder, eliminated);
+      const newDuration = randomBombTime();
       await safeUpdate(`rooms/${roomId}/gameData`, {
         currentTurnIndex: nextIdx,
         bombTime: newDuration,
         timerEnd: Date.now() + (newDuration * 1000),
       });
-    } finally {
-      advancingRef.current = false;
-    }
+    });
   };
 
   const handleStartGame = async () => {
-    if (!isHost || advancingRef.current) return;
-    advancingRef.current = true;
-    feedback('gameStart');
+    if (!isHost) return;
+    await runAdvance(async () => {
+      feedback('gameStart');
 
-    const nonHostPlayers = players.filter(p => p !== roomData.host);
-    const shuffled = shuffle(nonHostPlayers);
-    const livesMap: Record<string, number> = {};
-    shuffled.forEach(p => { livesMap[p] = MAX_LIVES; });
+      const nonHostPlayers = players.filter(p => p !== roomData.host);
+      const shuffled = shuffle(nonHostPlayers);
+      const livesMap: Record<string, number> = {};
+      shuffled.forEach(p => { livesMap[p] = MAX_LIVES; });
 
-    const catObj = getRandomCategories(1, [])[0];
-    const newDuration = randomBombTime();
+      const catObj = getRandomCategories(1, [])[0];
+      const newDuration = randomBombTime();
 
-    try {
       await safeUpdate(`rooms/${roomId}/gameData`, {
         phase: 'playing',
         category: catObj.category,
@@ -210,24 +177,19 @@ const WordBomb: React.FC = () => {
         roundNumber: 1,
         eliminated: [],
       });
-    } finally {
-      advancingRef.current = false;
-    }
+    });
   };
 
   const handleNextCategory = async () => {
-    if (!isHost || advancingRef.current) return;
-    advancingRef.current = true;
-    feedback('newRound');
+    if (!isHost) return;
+    await runAdvance(async () => {
+      feedback('newRound');
 
-    const usedCats = gameData.usedCategories || [];
-    const catObj = getRandomCategories(1, usedCats)[0];
-    const survivors = turnOrder.filter((p: string) => !eliminated.includes(p));
-    const newDuration = randomBombTime();
+      const usedCats = gameData.usedCategories || [];
+      const catObj = getRandomCategories(1, usedCats)[0];
+      const newDuration = randomBombTime();
+      const firstIdx = turnOrder.findIndex((p: string) => survivors.includes(p));
 
-    const firstIdx = turnOrder.findIndex((p: string) => survivors.includes(p));
-
-    try {
       await safeUpdate(`rooms/${roomId}/gameData`, {
         phase: 'playing',
         category: catObj.category,
@@ -238,14 +200,12 @@ const WordBomb: React.FC = () => {
         usedCategories: [...usedCats, catObj.category],
         roundNumber: (roundNumber || 1) + 1,
       });
-    } finally {
-      advancingRef.current = false;
-    }
+    });
   };
 
   const handleBackToLobby = async () => {
-    if (!isHost) return;
-    await safeUpdate(`rooms/${roomId}`, { status: 'waiting', currentGame: null, gameData: null });
+    if (!isHost || !roomId) return;
+    await roomStore.returnToLobby(roomId);
   };
 
   const renderErrorToast = () => errorMsg ? (

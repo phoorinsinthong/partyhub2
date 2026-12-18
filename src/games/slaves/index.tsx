@@ -1,18 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { ref, update } from 'firebase/database';
-import { db } from '@/firebase';
-import { useGameLeave } from '@/hooks';
+import React, { useState, useRef } from 'react';
+import { useGameLeave, useGameUpdate } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate } from '@/hooks';
+import { roomStore } from '@/store';
+import { completeGameRound } from '@/store/gameOutcome';
 import { useTranslation } from 'react-i18next';
-import { PlayingCard } from '@/components/ui';
+import { PlayingCard, LeaveConfirmModal, NeonCard, GiantButton } from '@/components/ui';
 import { createDeck, shuffleDeck, sortCardsSlaves, analyzePlay, validatePlay } from '@/utils/cards';
 import { getAvatarUrl } from '@/utils/avatars';
-import { LeaveConfirmModal } from '@/components/ui';
 import { motion, AnimatePresence } from 'framer-motion';
-import { recordWin } from '@/components/features';
-import { NeonCard } from '@/components/ui';
-import { GiantButton } from '@/components/ui';
 import { LogOut, RotateCcw } from 'lucide-react';
 
 const Slaves: React.FC = () => {
@@ -195,12 +190,13 @@ const Slaves: React.FC = () => {
       }
     }
 
-    const writeOk = await safeUpdate(updates);
+    if (kingToRecord && roomId) {
+      await completeGameRound(roomStore, roomId, 'slaves', updates, [kingToRecord]);
+    } else {
+      await safeUpdate(updates);
+    }
     setSelectedCards([]);
     advancingRef.current = false;
-    // Credit the scoreboard only after the state actually persisted — on a
-    // failed write the player retries, which would have counted the win twice.
-    if (writeOk && kingToRecord) recordWin(roomId, kingToRecord, 'slaves');
   };
 
   const handlePass = async () => {
@@ -240,7 +236,7 @@ const Slaves: React.FC = () => {
 
   const handleBackToLobby = async () => {
     if (!isHost) return;
-    await update(ref(db, `rooms/${roomId}`), { status: 'waiting', currentGame: null, gameData: null });
+    if (roomId) await roomStore.returnToLobby(roomId);
   };
 
   if (phase === 'waiting') {

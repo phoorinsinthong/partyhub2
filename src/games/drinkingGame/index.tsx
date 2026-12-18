@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ref, update } from 'firebase/database';
-import { db } from '@/firebase';
 import { RotateCcw, ChevronRight, LogOut, Settings, Layers } from 'lucide-react';
-import { recordPersonalGame } from '@/components/features';
-import { useGameLeave } from '@/hooks';
+import { recordPersonalGame } from '@/store/gameOutcome';
+import { useGameLeave, useGameUpdate, useHaptics } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate } from '@/hooks';
-import { useHaptics } from '@/hooks';
+import { roomStore } from '@/store';
 import { NeonCard } from '@/components/ui';
 import { GiantButton } from '@/components/ui';
 import { EpicPopup } from '@/components/ui';
@@ -75,7 +72,7 @@ const DrinkingGame: React.FC = () => {
         const j = Math.floor(Math.random() * (i + 1));
         [d[i], d[j]] = [d[j], d[i]];
       }
-      update(ref(db, `rooms/${roomId}/gameData`), {
+      roomStore.patchGameData(roomId, {
         deck: d,
         drawnCards: [],
         currentCard: null,

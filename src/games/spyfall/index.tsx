@@ -4,13 +4,10 @@ import { PlayingPhase } from './PlayingPhase';
 import { VotingPhase } from './VotingPhase';
 import { FinishedPhase } from './FinishedPhase';
 import { generateInitialState, checkVoteResult } from './spyfallLogic';
-import { useGameTimer } from '@/hooks';
-import { recordWin } from '@/components/features';
-import { recordPersonalWin, recordPersonalGame } from '@/components/features';
-import { useGameLeave } from '@/hooks';
+import { useGameTimer, useGameLeave, useGameUpdate, useHaptics, useActionGuard, usePersonalOutcome } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate } from '@/hooks';
-import { useHaptics } from '@/hooks';
+import { roomStore } from '@/store';
+import { completeGameRound } from '@/store/gameOutcome';
 
 // How long the losing-vote spy may ponder their bonus guess before the room
 // resolves without them.
@@ -43,10 +40,10 @@ const Spyfall: React.FC = () => {
   const [voteTarget, setVoteTarget] = useState('');
   const [timerMinutes, setTimerMinutes] = useState(8);
 
-    const personalRecordedRef = useRef(false);
-  const advancingRef = useRef(false);
-  const guessRef = useRef(false);
-  const submitVoteRef = useRef(false);
+  const statusResetKey = `${roomData?.status}:${gameData.status}`;
+  const { runGuarded: runAdvance } = useActionGuard(statusResetKey);
+  const { runGuarded: runGuess } = useActionGuard(statusResetKey);
+  const { runGuarded: runSubmitVote } = useActionGuard(statusResetKey);
   const voteResultRef = useRef(false);
 
   const playerList = Object.keys(players);
@@ -56,39 +53,36 @@ const Spyfall: React.FC = () => {
 
   useEffect(() => {
     if (roomData?.status === 'waiting' || gameData.status === 'waiting') {
-      personalRecordedRef.current = false;
-      advancingRef.current = false;
-      guessRef.current = false;
-      submitVoteRef.current = false;
       voteResultRef.current = false;
     }
   }, [roomData?.status, gameData.status]);
 
-  useEffect(() => {
-    const isFinished = roomData?.status === 'finished' || gameData.status === 'finished';
-    if (!isFinished || personalRecordedRef.current) return;
-    personalRecordedRef.current = true;
-    const gamePlayers = gameData.players || {};
-    const myData = gamePlayers[nickname] || {};
-    const iSpy = myData.isSpy || myData.isAccomplice;
-    const iWon = (gameData.winner === 'Spy' && iSpy) || (gameData.winner === 'Civilians' && !iSpy);
-    recordPersonalGame('spyfall');
-    if (iWon) recordPersonalWin('spyfall');
-  }, [roomData?.status, gameData.status, nickname, gameData.players, gameData.winner]);
+  const isGameFinished = roomData?.status === 'finished' || gameData.status === 'finished';
+  const iSpy = Boolean(myGameData.isSpy || myGameData.isAccomplice);
+  const iWon = (gameData.winner === 'Spy' && iSpy) || (gameData.winner === 'Civilians' && !iSpy);
+  usePersonalOutcome({
+    gameId: 'spyfall',
+    isFinished: isGameFinished,
+    didWin: iWon,
+  });
 
   // ─── Timer ───────────────────────────────────────────────────────────────────
 
   // Window the losing-vote spy gets for their bonus guess before the room
   // resolves without them (see the watchdog effect below).
   const finishCiviliansWin = useCallback(async (winners: string[]): Promise<boolean> => {
-    // Gate on the write landing — a failed save must not credit anyone, and
-    // callers reset their latches so the resolution can be retried.
-    const ok = await safeUpdate(`rooms/${roomId}/gameData`, { status: 'finished', winner: 'Civilians' });
+    if (!roomId) return false;
+    const ok = await completeGameRound(
+      roomStore,
+      roomId,
+      'spyfall',
+      { status: 'finished', winner: 'Civilians' },
+      winners
+    );
     if (!ok) return false;
-    await safeUpdate(`rooms/${roomId}`, { status: 'finished' });
-    winners.forEach((w) => recordWin(roomId || '', w, 'spyfall'));
+    await roomStore.patchRoom(roomId, { status: 'finished' });
     return true;
-  }, [roomId, safeUpdate]);
+  }, [roomId]);
 
   // Round countdown. Previously timeLeft was never set, so every client sat at
   // 0:00 and expiry did nothing. House rule on expiry: civilians failed to
@@ -218,65 +212,60 @@ const Spyfall: React.FC = () => {
   // ─── Game Actions ────────────────────────────────────────────────────────────
 
   const startGame = async () => {
-    if (!isHostActually) return;
-    if (playerCount < 3) return;
-    if (advancingRef.current) return;
-    advancingRef.current = true;
-    vibrateSuccess();
+    if (!isHostActually || playerCount < 3) return;
+    await runAdvance(async () => {
+      vibrateSuccess();
 
-    const { CATS, DEFAULT_LOCATIONS, NON_STANDARD_LOCATIONS } = await import('./spyfallData');
+      const { CATS, DEFAULT_LOCATIONS, NON_STANDARD_LOCATIONS } = await import('./spyfallData');
 
-    let pool = [];
+      const pool: Array<{ n: string; r: string[] }> = [];
 
-    selectedCats.forEach(catId => {
-      const cat = CATS.find(c => c.id === catId);
-      if (cat) pool.push(...cat.places.map(p => ({ n: p.n, r: p.r })));
-    });
-
-    if (useDefaultPack) {
-      Object.entries(DEFAULT_LOCATIONS).forEach(([name, roles]) => {
-        pool.push({ n: name, r: roles });
+      selectedCats.forEach(catId => {
+        const cat = CATS.find(c => c.id === catId);
+        if (cat) pool.push(...cat.places.map(p => ({ n: p.n, r: p.r })));
       });
-    }
 
-    if (useNonStandardPack) {
-      Object.entries(NON_STANDARD_LOCATIONS).forEach(([name, roles]) => {
-        pool.push({ n: name, r: roles });
-      });
-    }
-
-    if (pool.length === 0) pool = CATS[0].places.map(p => ({ n: p.n, r: p.r }));
-
-    let placeCategory = '';
-    const targetIdx = Math.floor(Math.random() * pool.length);
-    const targetPlace = pool[targetIdx];
-    for (const cat of CATS) {
-      if (cat.places.some(p => p.n === targetPlace.n)) {
-        placeCategory = cat.name;
-        break;
+      if (useDefaultPack) {
+        Object.entries(DEFAULT_LOCATIONS).forEach(([name, roles]) => {
+          pool.push({ n: name, r: roles });
+        });
       }
-    }
-    if (!placeCategory) {
-      if (Object.keys(DEFAULT_LOCATIONS).includes(targetPlace.n)) placeCategory = 'ทั่วไป';
-      else if (Object.keys(NON_STANDARD_LOCATIONS).includes(targetPlace.n)) placeCategory = 'พิเศษ';
-    }
 
-    const newGameData = generateInitialState(
-      playerList,
-      pool,
-      placeCategory,
-      timerMinutes,
-      enableAccomplice
-    );
+      if (useNonStandardPack) {
+        Object.entries(NON_STANDARD_LOCATIONS).forEach(([name, roles]) => {
+          pool.push({ n: name, r: roles });
+        });
+      }
 
-    try {
+      const finalPool = pool.length === 0 ? CATS[0].places.map(p => ({ n: p.n, r: p.r })) : pool;
+
+      let placeCategory = '';
+      const targetIdx = Math.floor(Math.random() * finalPool.length);
+      const targetPlace = finalPool[targetIdx];
+      for (const cat of CATS) {
+        if (cat.places.some(p => p.n === targetPlace.n)) {
+          placeCategory = cat.name;
+          break;
+        }
+      }
+      if (!placeCategory) {
+        if (Object.keys(DEFAULT_LOCATIONS).includes(targetPlace.n)) placeCategory = 'ทั่วไป';
+        else if (Object.keys(NON_STANDARD_LOCATIONS).includes(targetPlace.n)) placeCategory = 'พิเศษ';
+      }
+
+      const newGameData = generateInitialState(
+        playerList,
+        finalPool,
+        placeCategory,
+        timerMinutes,
+        enableAccomplice
+      );
+
       await safeUpdate(`rooms/${roomId}`, {
         status: 'playing',
         gameData: newGameData
       });
-    } finally {
-      advancingRef.current = false;
-    }
+    });
   };
 
   const handleReveal = () => {
@@ -293,31 +282,30 @@ const Spyfall: React.FC = () => {
   };
 
   const handleGuess = async () => {
-    if (!selectedGuess) return;
-    if (guessRef.current) return;
-    guessRef.current = true;
-    vibrateMedium();
-
-    const isCorrect = selectedGuess === gameData.targetPlace;
-    const gamePlayers = gameData.players || {};
-    // A wrong guess means every civilian wins, not just one arbitrary player.
-    const winners = isCorrect
-      ? [nickname]
-      : gamePlayerList.filter(p => !gamePlayers[p]?.isSpy);
-    try {
-      const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, {
-        spyRevealing: nickname,
-        winner: isCorrect ? 'Spy' : 'Civilians',
-        status: 'finished',
-        guess: selectedGuess
-      });
-      if (!writeOk) return; // latch resets below — the guess can be retried
-      await safeUpdate(`rooms/${roomId}`, { status: 'finished' });
-      winners.forEach(w => recordWin(roomId || '', w, 'spyfall'));
+    if (!selectedGuess || !roomId) return;
+    await runGuess(async () => {
+      vibrateMedium();
+      const isCorrect = selectedGuess === gameData.targetPlace;
+      const gamePlayers = gameData.players || {};
+      const winners = isCorrect
+        ? [nickname]
+        : gamePlayerList.filter(p => !gamePlayers[p]?.isSpy);
+      const ok = await completeGameRound(
+        roomStore,
+        roomId,
+        'spyfall',
+        {
+          spyRevealing: nickname,
+          winner: isCorrect ? 'Spy' : 'Civilians',
+          status: 'finished',
+          guess: selectedGuess,
+        },
+        winners
+      );
+      if (!ok) return;
+      await roomStore.patchRoom(roomId, { status: 'finished' });
       setShowGuessModal(false);
-    } finally {
-      guessRef.current = false;
-    }
+    });
   };
 
   const requestVote = async () => {
@@ -332,14 +320,10 @@ const Spyfall: React.FC = () => {
 
   const submitVote = async () => {
     if (!voteTarget) return;
-    if (submitVoteRef.current) return;
-    submitVoteRef.current = true;
-    vibrateMedium();
-    try {
+    await runSubmitVote(async () => {
+      vibrateMedium();
       await safeUpdate(`rooms/${roomId}/gameData/players/${nickname}`, { votedFor: voteTarget });
-    } finally {
-      submitVoteRef.current = false;
-    }
+    });
   };
 
   const toggleCategory = (id: string) => {
@@ -355,20 +339,15 @@ const Spyfall: React.FC = () => {
 
   const resetToLobby = () => {
     vibrateMedium();
-    personalRecordedRef.current = false;
-    safeUpdate(`rooms/${roomId}`, { status: 'waiting', gameData: null });
+    if (roomId) roomStore.returnToLobby(roomId);
   };
 
   const handlePlayAgain = async () => {
-    if (!isHostActually || advancingRef.current) return;
-    advancingRef.current = true;
-    vibrateMedium();
-    personalRecordedRef.current = false;
-    try {
+    if (!isHostActually) return;
+    await runAdvance(async () => {
+      vibrateMedium();
       await safeUpdate(`rooms/${roomId}/gameData`, { status: 'waiting' });
-    } finally {
-      advancingRef.current = false;
-    }
+    });
   };
 
   const getVoteRequestInfo = () => {

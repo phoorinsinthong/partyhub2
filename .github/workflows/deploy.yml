@@ -33,6 +33,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run Linter & Checks
+        run: npm run lint && npm run check:smoke && npm run check:games
+
+      - name: Run Tests
+        run: npm test -- --run
+
       - name: Build Project
         run: npm run build
         # Firebase config is hardcoded in src/firebase.ts; secrets optional.

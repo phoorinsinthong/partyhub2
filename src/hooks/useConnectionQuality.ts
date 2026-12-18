@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { ref, onValue } from 'firebase/database';
-import { db } from '@/firebase';
+import { roomStore } from '@/store';
 
 export function useConnectionQuality() {
   const [quality, setQuality] = useState<'good' | 'slow' | 'disconnected'>('good');
@@ -21,11 +20,9 @@ export function useConnectionQuality() {
     };
 
     lastConnectedRef.current = Date.now();
-    const connectedRef = ref(db, '.info/connected');
-    const offsetRef = ref(db, '.info/serverTimeOffset');
 
-    const unsubConnected = onValue(connectedRef, (snap) => {
-      if (!snap.val()) {
+    const unsubConnected = roomStore.adapter.subscribe<boolean>('.info/connected', (_exists, connected) => {
+      if (!connected) {
         cancelGood();
         setQuality('disconnected');
       } else {
@@ -41,8 +38,7 @@ export function useConnectionQuality() {
       }
     });
 
-    const unsubOffset = onValue(offsetRef, (snap) => {
-      const offset = snap.val() as number | null;
+    const unsubOffset = roomStore.adapter.subscribe<number | null>('.info/serverTimeOffset', (_exists, offset) => {
       if (offset !== null) {
         const estimatedRtt = Math.abs(offset) < 50 ? Math.abs(offset) + 50 : Math.abs(offset);
         setLatency(Math.round(estimatedRtt));

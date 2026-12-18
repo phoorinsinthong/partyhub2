@@ -1,14 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { QrCode, X, Sparkles } from 'lucide-react';
-import { ref, set, onValue, runTransaction } from 'firebase/database';
-import { db, auth, authReady } from '@/firebase';
+import { roomStore } from '@/store';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 
 import { SoundToggle } from '@/components/ui';
-import ReconnectBanner, { saveSession } from '@/components/core/ReconnectBanner';
+import ReconnectBanner from '@/components/core/ReconnectBanner';
+import { saveSession } from '@/store/sessionStore';
 import { loadAvatar, generateRandomSeed, getRandomGradient, saveAvatar } from '@/utils/avatars';
+import { parseInviteCode } from '@/utils/inviteLink';
 import { rateLimitCreateRoom, rateLimitJoinRoom } from '@/utils/rateLimit';
 import { safeGetItem, safeSetItem } from '@/utils/safeStorage';
 import { useGame } from '@/contexts/GameContext';
@@ -30,6 +31,12 @@ const Home: React.FC = () => {
   const [error, setError] = useState('');
   const [showQR, setShowQR] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [inviteCode, setInviteCode] = useState<string | null>(() => parseInviteCode(location.search));
+
+  useEffect(() => {
+    const parsed = parseInviteCode(location.search);
+    if (parsed) setInviteCode(parsed);
+  }, [location.search]);
 
   const { setUserNickname } = useGame();
 
@@ -89,120 +96,88 @@ const Home: React.FC = () => {
     setIsSubmitting(true);
     vibrateMedium();
     try {
-      await authReady;
-      const currentUser = auth.currentUser;
-      if (!currentUser) { setError('ยังไม่ได้เข้าสู่ระบบ — ลองรีเฟรช'); return; }
-      
-      const uid = currentUser.uid;
-      // Claim the code atomically: a plain check-then-set here let two
-      // creators racing on the same code overwrite each other's rooms.
-      let code = '';
-      let committed = false;
-      for (let i = 0; i < 5 && !committed; i++) {
-        code = Math.random().toString(36).substring(2, 6).toUpperCase();
-        const now = Date.now();
-        const result = await runTransaction(ref(db, `rooms/${code}`), (room) => {
-          if (room) return; // code already taken — try another
-          return {
-            host: nickname, status: 'waiting', createdAt: now, currentGame: null,
-            players: { [nickname]: {
-              name: nickname, isHost: true, joinedAt: now,
-              avatar: avatarSeed, avatarColor: avatarGradient, uid,
-            } }
-          };
-        });
-        committed = result.committed;
+      const res = await roomStore.createRoom({
+        nickname,
+        avatar: avatarSeed,
+        avatarColor: avatarGradient,
+      });
+      if (!res.ok) {
+        if (res.reason === 'unauthenticated') setError('ยังไม่ได้เข้าสู่ระบบ — ลองรีเฟรช');
+        else if (res.reason === 'code_exhausted') setError('สร้างรหัสห้องไม่ได้ ลองใหม่อีกครั้ง');
+        else setError('เกิดข้อผิดพลาดในการสร้างห้อง: ' + (res.message || ''));
+        vibrateHeavy();
+        return;
       }
-      if (!committed) { setError('สร้างรหัสห้องไม่ได้ ลองใหม่อีกครั้ง'); return; }
 
       safeSetItem('isHost', 'true');
-      saveSession(code, nickname);
+      saveSession(res.roomId, nickname, res.uid);
       vibrateMedium();
-      navigate(`/lobby/${code}`);
-    } catch (err: any) {
-      setError('เกิดข้อผิดพลาดในการสร้างห้อง: ' + (err.message || ''));
-      vibrateHeavy();
+      navigate(`/lobby/${res.roomId}`);
     } finally {
       setIsSubmitting(false);
     }
   }, [isSubmitting, nickname, avatarSeed, avatarGradient, navigate, vibrateMedium, vibrateHeavy]);
 
-  const handleJoinRoom = useCallback(async (roomCode: string) => {
+  const handleJoinRoom = useCallback(async (roomCode: string, explicitNickname?: string) => {
     if (isSubmitting) return;
     if (!rateLimitJoinRoom()) { setError('เข้าห้องบ่อยเกินไป รอสักครู่นะ'); vibrateHeavy(); return; }
 
+    const activeName = (explicitNickname ?? nickname).trim();
+    if (!activeName) { setError('โปรดใส่ชื่อเล่นก่อนนะ!'); vibrateHeavy(); return; }
+
     setIsSubmitting(true);
-    let stopRoomWatch: (() => void) | null = null;
     try {
-      await authReady;
-      const currentUser = auth.currentUser;
-      if (!currentUser) { setError('ยังไม่ได้เข้าสู่ระบบ — ลองรีเฟรช'); return; }
-
-      const uid = currentUser.uid;
-      const roomRef = ref(db, `rooms/${roomCode}`);
-      // Hold a LIVE listener across the transaction below. runTransaction
-      // evaluates against the local cache first, and a client that has never
-      // listened to this path has nothing cached — the `!room` guard saw null
-      // and aborted before the request ever reached the server, so every join
-      // died instantly with a misleading error.
-      const firstSnap: any = await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => { stopRoomWatch?.(); reject(new Error('watch timeout')); }, 8000);
-        const stop = onValue(
-          roomRef,
-          (snap: any) => {
-            clearTimeout(timer);
-            stopRoomWatch = stop; // keep it alive through the transaction
-            resolve(snap);
-          },
-          (err) => { clearTimeout(timer); stopRoomWatch = stop; reject(err); }
-        );
+      const res = await roomStore.joinSeat({
+        roomId: roomCode,
+        nickname: activeName,
+        avatar: avatarSeed,
+        avatarColor: avatarGradient,
       });
-      if (!firstSnap?.exists()) { setError('ไม่พบห้องนี้ (รหัสผิดหรือปิดไปแล้ว)'); vibrateHeavy(); return; }
-      const roomInfo = firstSnap.val();
-      if (roomInfo.status !== 'waiting') { setError('ห้องนี้เริ่มเล่นไปแล้ว'); vibrateHeavy(); return; }
-      const maxLimit = roomInfo.currentGame === 'werewolf_physical' ? 100 : 50;
-      if (!roomInfo.players?.[nickname] && Object.keys(roomInfo.players || {}).length >= maxLimit) {
-        setError(`ห้องเต็มแล้ว (สูงสุด ${maxLimit} คน)`); vibrateHeavy();
+      if (!res.ok) {
+        if (res.reason === 'unauthenticated') setError('ยังไม่ได้เข้าสู่ระบบ — ลองรีเฟรช');
+        else if (res.reason === 'not_found') setError('ไม่พบห้องนี้ (รหัสผิดหรือปิดไปแล้ว)');
+        else if (res.reason === 'already_playing') setError('ห้องนี้เริ่มเล่นไปแล้ว');
+        else if (res.reason === 'room_full') setError(`ห้องเต็มแล้ว (สูงสุด ${res.maxLimit} คน)`);
+        else if (res.reason === 'name_taken') setError('ชื่อนี้มีคนใช้แล้วในห้องนี้');
+        else setError('เกิดข้อผิดพลาดในการเข้าห้อง: ' + (res.message || ''));
+        vibrateHeavy();
         return;
       }
 
-      // Claim ONLY our own seat. A whole-room transaction would rewrite every
-      // player's node, and the `uid === auth.uid` validation on each seat
-      // rejects any write carrying someone else's identity — every guest got
-      // permission_denied, always. A seat-scoped write carries just our uid;
-      // a seat already held by a different account aborts the claim below.
-      const seatResult = await runTransaction(
-        ref(db, `rooms/${roomCode}/players/${nickname}`),
-        (seat: any) => {
-          if (seat && seat.uid !== uid) return; // nickname held by another login
-          return {
-            name: nickname,
-            isHost: false,
-            joinedAt: seat?.joinedAt || Date.now(),
-            avatar: avatarSeed,
-            avatarColor: avatarGradient,
-            uid,
-          };
-        }
-      );
-
-      if (!seatResult.committed) {
-        setError('ชื่อนี้มีคนใช้แล้วในห้องนี้'); vibrateHeavy();
-        return;
-      }
-      
-      safeSetItem('isHost', 'false');
-      saveSession(roomCode, nickname);
+      safeSetItem('isHost', res.isHost ? 'true' : 'false');
+      saveSession(roomCode, activeName, res.uid);
       vibrateMedium();
       navigate(`/lobby/${roomCode}`);
-    } catch (err: any) {
-      setError('เกิดข้อผิดพลาดในการเข้าห้อง: ' + (err.message || ''));
-      vibrateHeavy();
     } finally {
-      stopRoomWatch?.();
       setIsSubmitting(false);
     }
   }, [isSubmitting, nickname, avatarSeed, avatarGradient, navigate, vibrateMedium, vibrateHeavy]);
+
+  const handleProceedFromSetup = () => {
+    const trimmedName = nickname.trim();
+    if (!trimmedName) {
+      setError('โปรดใส่ชื่อเล่นก่อนนะ!');
+      vibrateHeavy();
+      return;
+    }
+    if (!validateNickname(trimmedName)) return;
+
+    setError('');
+    vibrateLight();
+    safeSetItem('nickname', trimmedName);
+    setUserNickname(trimmedName);
+
+    if (inviteCode) {
+      handleJoinRoom(inviteCode, trimmedName);
+      return;
+    }
+    setStep('action');
+  };
+
+  const clearInvite = () => {
+    setInviteCode(null);
+    navigate('/', { replace: true });
+  };
 
   return (
     <div className="flex flex-col flex-1 animate-fade-in relative z-10 p-2">
@@ -279,7 +254,33 @@ const Home: React.FC = () => {
         )}
       </AnimatePresence>
 
-      <ReconnectBanner />
+      {!inviteCode && <ReconnectBanner />}
+
+      {inviteCode && (
+        <div className="glass-panel p-4 mb-3 border-2 border-neon-blue/60 shadow-neon-blue flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold text-neon-blue uppercase tracking-widest">ลิงก์เชิญเข้าห้อง</p>
+            <p className="text-[18px] font-black font-display tracking-[0.2em] text-white">{inviteCode}</p>
+            <p className="text-[11px] text-slate-400">ตั้งชื่อเล่นด้านล่างแล้วกดเข้าห้องได้เลย</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={handleProceedFromSetup}
+              disabled={isSubmitting}
+              className="btn btn-primary py-2.5 px-4 text-[13px] font-black"
+            >
+              {isSubmitting ? 'กำลังเข้า...' : 'เข้าห้องเลย'}
+            </button>
+            <button
+              onClick={clearInvite}
+              title="ยกเลิกลิงก์เชิญ"
+              className="w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 flex-center text-slate-400 hover:text-white"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        </div>
+      )}
 
       <AnimatePresence mode="wait">
         {step === 'setup' && (
@@ -291,7 +292,7 @@ const Home: React.FC = () => {
             avatarSeed={avatarSeed}
             avatarGradient={avatarGradient}
             handleAvatarSelect={handleAvatarSelect}
-            proceedToAction={proceedToAction}
+            proceedToAction={inviteCode ? handleProceedFromSetup : proceedToAction}
           />
         )}
         {step === 'action' && (

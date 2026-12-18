@@ -1,5 +1,5 @@
 import React, { ReactNode } from 'react';
-import { safeRemoveItem } from '@/utils/safeStorage';
+import { clearSession } from '@/store/sessionStore';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -76,12 +76,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
               if (this.props.onReset) {
                 this.props.onReset();
               } else {
-                // Clear every recovery key, not just partyhub_session —
-                // useSessionRecovery restores lastPath/lastRoomId on boot, so
-                // leaving them behind reloads straight back into the crash.
-                ['partyhub_session', 'lastRoomId', 'lastPath', 'lastActiveTime'].forEach((k) =>
-                  safeRemoveItem(k)
-                );
+                clearSession();
                 window.location.reload();
               }
             }}
@@ -102,9 +97,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
           </button>
           <button
             onClick={() => {
-              ['partyhub_session', 'lastRoomId', 'lastPath', 'lastActiveTime'].forEach((k) =>
-                safeRemoveItem(k)
-              );
+              clearSession();
               // Escape hatch: boot clean at home even if the refresh above
               // crashes again on the same route.
               window.location.hash = '#/';

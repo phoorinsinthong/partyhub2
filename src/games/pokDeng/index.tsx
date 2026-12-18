@@ -1,13 +1,10 @@
-import React, { useState, useRef } from 'react';
-import { ref, update, runTransaction } from 'firebase/database';
-import { db } from '@/firebase';
-import { useGameLeave } from '@/hooks';
+import React, { useState } from 'react';
+import { useGameLeave, useGameUpdate, useActionGuard } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate } from '@/hooks';
+import { roomStore } from '@/store';
+import { completeGameRound } from '@/store/gameOutcome';
 import { createDeck, shuffleDeck, calculatePokDeng } from '@/utils/cards';
-import { LeaveConfirmModal } from '@/components/ui';
-import { recordWin } from '@/components/features';
-import { GiantButton } from '@/components/ui';
+import { LeaveConfirmModal, GiantButton } from '@/components/ui';
 import { WaitingPhase } from './WaitingPhase';
 import { PokDengPlayerCard } from './PokDengPlayerCard';
 
@@ -18,9 +15,8 @@ const PokDeng: React.FC = () => {
 
   const [showSettings, setShowSettings] = useState(false);
   const [localSettings, setLocalSettings] = useState({ startingChips: 1000 });
-  const advancingRef = useRef(false);
-
   const gameData = roomData?.gameData || {};
+  const { runGuarded: runAdvance } = useActionGuard(gameData.phase);
 
   if (!roomData) return null;
 
@@ -81,18 +77,12 @@ const PokDeng: React.FC = () => {
 
   const drawCard = async (playerName: string) => {
     const pData = playersData[playerName];
-    if (!pData || pData.hand.length >= 3 || pData.status !== 'playing') return;
-    if (advancingRef.current) return;
-    advancingRef.current = true;
-
-    // PokDeng has no turn order — two players tapping จั่ว at once both popped
-    // from their own stale copy of the deck and the last write won, resurrecting
-    // a card that was already dealt. A transaction makes pop-and-deal atomic.
-    try {
-      await runTransaction(ref(db, `rooms/${roomId}/gameData`), (gd: any) => {
-        if (!gd || !Array.isArray(gd.deck) || gd.deck.length === 0) return gd; // nothing left to draw
+    if (!pData || pData.hand.length >= 3 || pData.status !== 'playing' || !roomId) return;
+    await runAdvance(async () => {
+      await roomStore.adapter.runTransaction<any>(`rooms/${roomId}/gameData`, (gd) => {
+        if (!gd || !Array.isArray(gd.deck) || gd.deck.length === 0) return gd;
         const me = gd.players?.[playerName];
-        if (!me || me.status !== 'playing' || (me.hand?.length || 0) >= 3) return; // abort
+        if (!me || me.status !== 'playing' || (me.hand?.length || 0) >= 3) return undefined;
         const card = gd.deck[gd.deck.length - 1];
         return {
           ...gd,
@@ -100,9 +90,7 @@ const PokDeng: React.FC = () => {
           players: { ...gd.players, [playerName]: { ...me, hand: [...(me.hand || []), card], status: 'stand' } },
         };
       });
-    } finally {
-      advancingRef.current = false;
-    }
+    });
   };
 
   const setStand = async (playerName: string) => {
@@ -112,17 +100,12 @@ const PokDeng: React.FC = () => {
   };
 
   const finishPhase = async () => {
-    if (!isHost) return;
-    if (advancingRef.current) return;
-    advancingRef.current = true;
-    try {
+    if (!isHost || !roomId) return;
+    await runAdvance(async () => {
       if (phase === 'playing') {
         await safeUpdate({ phase: 'dealer_action' });
       } else if (phase === 'dealer_action') {
-        // Settlement must run at most once — a double-tap here used to credit
-        // recordWin twice and double-adjust every chip total.
         if (gameData.roundSettled) return;
-        // Calculate winnings
         const dealerName = roomData.host;
         const dealer = playersData[dealerName];
         const dStats = calculatePokDeng(dealer.hand);
@@ -131,7 +114,7 @@ const PokDeng: React.FC = () => {
         const winners: string[] = [];
 
         Object.entries(playersData).forEach(([name, p]: [string, any]) => {
-          if (name === dealerName) return; // Skip dealer
+          if (name === dealerName) return;
 
           const pStats = calculatePokDeng(p.hand);
           let winAmount = 0;
@@ -150,11 +133,9 @@ const PokDeng: React.FC = () => {
             winners.push(dealerName);
           }
 
-          // typeof check keeps a 0-chip player at 0 instead of the fallback.
           updates[`players/${name}/chips`] = (typeof p.chips === 'number' ? p.chips : 1000) + winAmount;
           updates[`players/${name}/lastResult`] = winAmount;
 
-          // Host balance tracking (Host plays against everyone)
           const hostCurrent =
             updates[`players/${dealerName}/chips`] !== undefined
               ? updates[`players/${dealerName}/chips`]
@@ -162,19 +143,14 @@ const PokDeng: React.FC = () => {
           updates[`players/${dealerName}/chips`] = hostCurrent - winAmount;
         });
 
-        const writeOk = await safeUpdate(updates);
-        // Credit scoreboard only after settlement persisted — a failed write
-        // plus retry would otherwise count each win twice.
-        if (writeOk) winners.forEach((n) => recordWin(roomId!, n, 'pokdeng'));
+        await completeGameRound(roomStore, roomId, 'pokdeng', updates, winners);
       }
-    } finally {
-      advancingRef.current = false;
-    }
+    });
   };
 
   const handleBackToLobby = async () => {
-    if (!isHost) return;
-    await update(ref(db, `rooms/${roomId}`), { status: 'waiting', currentGame: null, gameData: null });
+    if (!isHost || !roomId) return;
+    await roomStore.returnToLobby(roomId);
   };
 
   if (phase === 'waiting') {

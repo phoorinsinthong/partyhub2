@@ -2,16 +2,10 @@ import React from 'react';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Home, Lobby, GameRoom } from '@/pages';
 import { ErrorBoundary, OfflineIndicator, InstallPrompt } from '@/components/core';
-import { ThemeProvider, useKeyboardResize, useSessionRecovery } from '@/hooks';
+import { ThemeProvider, useKeyboardResize } from '@/hooks';
 import { GameProvider } from '@/contexts/GameContext';
 import WerewolfModerator from '@/games/werewolf/WerewolfModerator';
 import '@/index.css';
-
-// Wrapper component to use router hooks
-function SessionManager() {
-  useSessionRecovery();
-  return null;
-}
 
 function App() {
   useKeyboardResize();
@@ -21,7 +15,6 @@ function App() {
       <ThemeProvider>
         <GameProvider>
           <Router>
-            <SessionManager />
             <OfflineIndicator />
             <div className="app-container">
               <Routes>

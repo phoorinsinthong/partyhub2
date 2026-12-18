@@ -1,9 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { ref, update } from 'firebase/database';
-import { db } from '@/firebase';
-import { useGameLeave } from '@/hooks';
+import { useGameLeave, useGameUpdate } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate } from '@/hooks';
+import { roomStore } from '@/store';
 import { useTranslation } from 'react-i18next';
 import { PlayingCard } from '@/components/ui';
 import { createDeck, shuffleDeck, calculateBlackjackScore } from '@/utils/cards';
@@ -182,7 +180,7 @@ const Blackjack: React.FC = () => {
 
   const handleBackToLobby = async () => {
     if (!isHost) return;
-    await update(ref(db, `rooms/${roomId}`), { status: 'waiting', currentGame: null, gameData: null });
+    if (roomId) await roomStore.returnToLobby(roomId);
   };
 
   const renderErrorToast = () => {

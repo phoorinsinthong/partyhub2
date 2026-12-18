@@ -25,7 +25,7 @@
               ".validate": "newData.isBoolean()"
             },
             "joinedAt": {
-              ".validate": "newData.isNumber() && newData.val() <= now"
+              ".validate": "newData.isNumber() && newData.val() <= now + 60000"
             },
             "avatar": {
               ".validate": "newData.isString() && newData.val().length <= 10"
@@ -67,7 +67,7 @@
           ".validate": "newData.isString() && newData.val().length <= 30"
         },
         "hostDisconnectedAt": {
-          ".validate": "newData.isNumber() || newData.val() === null"
+          ".validate": "newData.isNumber() || newData.val() === null || (newData.isString() && newData.val().beginsWith('claim:') && newData.val().length <= 60)"
         }
       }
     }

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { ROLES, VOICE_SCRIPTS } from './werewolfData';
 import { safeGetItem, safeSetItem, safeRemoveItem } from '@/utils/safeStorage';
+import { loadSession } from '@/store/sessionStore';
 
 interface PlayerSetup {
   id: string;
@@ -43,15 +44,10 @@ export const WerewolfModerator: React.FC = () => {
   const navigate = useNavigate();
 
   const handleExit = () => {
-    const sessionStr = safeGetItem('partyhub_session');
-    if (sessionStr) {
-      try {
-        const session = JSON.parse(sessionStr);
-        if (session?.roomId) {
-          navigate(`/lobby/${session.roomId}`);
-          return;
-        }
-      } catch { /* ignore */ }
+    const session = loadSession();
+    if (session?.roomId) {
+      navigate(`/lobby/${session.roomId}`);
+      return;
     }
     navigate('/');
   };

@@ -1,12 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ref, update, get } from 'firebase/database';
-import { db } from '@/firebase';
-import { recordWin } from '@/components/features';
-import { recordPersonalWin, recordPersonalGame } from '@/components/features';
-import { useGameLeave } from '@/hooks';
+import { useGameLeave, useGameUpdate, useGameTimer, usePersonalOutcome } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate } from '@/hooks';
-import { useGameTimer } from '@/hooks';
+import { roomStore } from '@/store';
+import { completeGameRound } from '@/store/gameOutcome';
 import { useTranslation } from 'react-i18next';
 import { feedback } from '@/utils/feedback';
 import { WaitingPhase } from './WaitingPhase';
@@ -22,7 +18,6 @@ const TargetNumber = () => {
   const { safeUpdate, errorMsg, setErrorMsg } = useGameUpdate(roomId);
   
   const [selectedTarget, setSelectedTarget] = useState('');
-  const personalRecordedRef = useRef(false);
   const advancingRef = useRef(false);
   const startGameRef = useRef(false);
 
@@ -94,14 +89,11 @@ const TargetNumber = () => {
         updates.scores = newScores;
       }
 
-      // Gate the credit on the write landing: an ungated recordWin fired even
-      // when the finish failed to save, then fired again on the next expiry.
-      const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, updates);
-      if (writeOk && loser) {
-        // The result screen shows every survivor as a winner — credit them all.
-        playerOrder.forEach((name: string) => {
-          if (name !== loser && players[name]) recordWin(roomId!, name, 'target');
-        });
+      if (loser && roomId) {
+        const winners = playerOrder.filter((name: string) => name !== loser && players[name]);
+        await completeGameRound(roomStore, roomId, 'target', updates, winners);
+      } else {
+        await safeUpdate(`rooms/${roomId}/gameData`, updates);
       }
     }
   }, [isHost, roomId, roomData]);
@@ -112,17 +104,12 @@ const TargetNumber = () => {
     advancingRef.current = false;
   }, [roomData?.gameData?.roundNumber, roomData?.gameData?.gameStatus]);
 
-  useEffect(() => {
-    if (roomData?.gameData?.gameStatus === 'waiting' || roomData?.gameData?.gameStatus === 'playing') personalRecordedRef.current = false;
-  }, [roomData?.gameData?.gameStatus]);
-
-  useEffect(() => {
-    if (roomData?.gameData?.gameStatus !== 'finished' || personalRecordedRef.current) return;
-    personalRecordedRef.current = true;
-    recordPersonalGame('target');
-    const loser = roomData?.gameData?.loser;
-    if (loser && loser !== userNickname) recordPersonalWin('target');
-  }, [roomData?.gameData?.gameStatus, roomData?.gameData?.loser, userNickname]);
+  usePersonalOutcome({
+    gameId: 'target',
+    isFinished: roomData?.gameData?.gameStatus === 'finished',
+    didWin: Boolean(roomData?.gameData?.loser && roomData?.gameData?.loser !== userNickname),
+    roundKey: roomData?.gameData?.roundNumber,
+  });
 
   useEffect(() => {
     if (!isHost || roomData?.gameData?.gameStatus !== 'playing') return;
@@ -265,13 +252,11 @@ const TargetNumber = () => {
     }
 
     try {
-      const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, updates);
-      if (writeOk && loser) {
-        // The result screen shows every survivor as a winner — credit them all
-        // instead of whichever name happens to sort first among equal scores.
-        playerOrder.forEach((name: string) => {
-          if (name !== loser && roomData?.players?.[name]) recordWin(roomId, name, 'target');
-        });
+      if (loser && roomId) {
+        const winners = playerOrder.filter((name: string) => name !== loser && roomData?.players?.[name]);
+        await completeGameRound(roomStore, roomId, 'target', updates, winners);
+      } else {
+        await safeUpdate(`rooms/${roomId}/gameData`, updates);
       }
     } finally {
       advancingRef.current = false;

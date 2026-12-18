@@ -2,35 +2,9 @@ import React, { useState } from 'react';
 import { Trophy, X, BarChart3 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GAME_NAMES, GAME_ICONS } from '@/utils/gameData';
-import { safeGetItem, safeSetItem } from '@/utils/safeStorage';
+import { getPersonalStats, recordPersonalGame, recordPersonalWin } from '@/store/gameOutcome';
 
-const STATS_KEY = 'partyhub_personal_stats';
-
-export function recordPersonalWin(gameName) {
-  const stats = getPersonalStats();
-  stats.totalWins = (stats.totalWins || 0) + 1;
-  stats.games = stats.games || {};
-  stats.games[gameName] = (stats.games[gameName] || 0) + 1;
-  stats.lastPlayed = Date.now();
-  safeSetItem(STATS_KEY, JSON.stringify(stats));
-}
-
-export function recordPersonalGame(gameName) {
-  const stats = getPersonalStats();
-  stats.totalGames = (stats.totalGames || 0) + 1;
-  stats.gamesPlayed = stats.gamesPlayed || {};
-  stats.gamesPlayed[gameName] = (stats.gamesPlayed[gameName] || 0) + 1;
-  stats.lastPlayed = Date.now();
-  safeSetItem(STATS_KEY, JSON.stringify(stats));
-}
-
-export function getPersonalStats() {
-  try {
-    return JSON.parse(safeGetItem(STATS_KEY)) || { totalWins: 0, totalGames: 0, games: {}, gamesPlayed: {} };
-  } catch {
-    return { totalWins: 0, totalGames: 0, games: {}, gamesPlayed: {} };
-  }
-}
+export { getPersonalStats, recordPersonalGame, recordPersonalWin };
 
 
 const PersonalStats = () => {

@@ -1,9 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ref, update } from 'firebase/database';
-import { db } from '@/firebase';
-import { useGameLeave } from '@/hooks';
+import { useGameLeave, useGameUpdate } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate } from '@/hooks';
 import { createDeck, shuffleDeck } from '@/utils/cards';
 import { evaluatePokerHand } from './pokerEvaluator';
 import { LeaveConfirmModal } from '@/components/ui';

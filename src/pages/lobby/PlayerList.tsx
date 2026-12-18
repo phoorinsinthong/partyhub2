@@ -1,5 +1,5 @@
 import React from 'react';
-import { Users, X } from 'lucide-react';
+import { Users, X, Crown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getAvatarUrl, AVATAR_GRADIENTS } from '@/utils/avatars';
 
@@ -26,9 +26,16 @@ interface PlayerListProps {
   userNickname: string | null;
   isHost: boolean;
   handleKickPlayer: (name: string) => void;
+  onTransferHost?: (name: string) => void;
 }
 
-const PlayerList: React.FC<PlayerListProps> = ({ playersList, userNickname, isHost, handleKickPlayer }) => {
+const PlayerList: React.FC<PlayerListProps> = ({
+  playersList,
+  userNickname,
+  isHost,
+  handleKickPlayer,
+  onTransferHost,
+}) => {
   return (
     <section className="glass-panel p-4 mb-4">
       <div className="flex items-center justify-between mb-4">
@@ -79,9 +86,19 @@ const PlayerList: React.FC<PlayerListProps> = ({ playersList, userNickname, isHo
               {isHost && !p.isHost && (
                 <button 
                   onClick={() => handleKickPlayer(p.key)} 
+                  title="เตะออกจากห้อง"
                   className="absolute -top-2 -left-2 w-6 h-6 rounded-full bg-slate-900 border border-red-500 flex-center text-red-500 active:bg-red-900 z-10"
                 >
                   <X size={12} strokeWidth={3} />
+                </button>
+              )}
+              {isHost && !p.isHost && p.online !== false && onTransferHost && (
+                <button
+                  onClick={() => onTransferHost(p.key)}
+                  title="โอนสิทธิ์ Host"
+                  className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-slate-900 border border-amber-400 flex-center text-amber-400 active:bg-amber-900/60 z-10"
+                >
+                  <Crown size={11} strokeWidth={2.5} />
                 </button>
               )}
             </motion.div>

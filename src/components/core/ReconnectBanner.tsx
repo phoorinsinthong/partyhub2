@@ -1,98 +1,57 @@
 import React, { useState, useEffect } from 'react';
-import { ref, get } from 'firebase/database';
-import { db, auth, authReady } from '@/firebase';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { RotateCcw, X } from 'lucide-react';
 import { GAME_NAMES } from '@/utils/gameData';
-import { safeGetItem, safeSetItem, safeRemoveItem } from '@/utils/safeStorage';
+import { safeSetItem } from '@/utils/safeStorage';
 import { useGame } from '@/contexts/GameContext';
-
-const SESSION_KEY = 'partyhub_session';
-
-export function saveSession(roomId, nickname) {
-  // Stamp the browser's auth uid so a session can never be used to take over
-  // a seat that now belongs to someone else's device.
-  safeSetItem(SESSION_KEY, JSON.stringify({
-    roomId, nickname, uid: auth.currentUser?.uid || null, timestamp: Date.now(),
-  }));
-}
-
-export function clearSession() {
-  safeRemoveItem(SESSION_KEY);
-  safeRemoveItem('lastRoomId');
-  safeRemoveItem('lastActiveTime');
-  safeRemoveItem('lastPath');
-}
+import { roomStore } from '@/store';
+import { clearSession, verifySession, type SessionRecord } from '@/store/sessionStore';
 
 const ReconnectBanner = () => {
-  const [session, setSession] = useState<any>(null);
-  const [roomMeta, setRoomMeta] = useState<any>(null);
+  const [session, setSession] = useState<SessionRecord | null>(null);
+  const [roomMeta, setRoomMeta] = useState<{ gameName: string | null; playerCount: number } | null>(null);
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { setUserNickname } = useGame();
 
   useEffect(() => {
-    const raw = safeGetItem(SESSION_KEY);
-    if (!raw) return;
-
-    try {
-      const data = JSON.parse(raw);
-      const age = Date.now() - data.timestamp;
-      if (age > 2 * 60 * 60 * 1000) {
-        clearSession();
-        return;
-      }
-
-      authReady.then(() => {
-        get(ref(db, `rooms/${data.roomId}`)).then((snap) => {
-        if (snap.exists()) {
-          const room = snap.val();
-          const seat = room.players?.[data.nickname];
-          // Ownership check: if both sides know a uid and they disagree, this
-          // device is not the seat's owner (e.g. someone re-joined under the
-          // same nickname from another phone) — don't offer to take it over.
-          if (seat && data.uid && seat.uid && data.uid !== seat.uid) {
-            clearSession();
-            return;
-          }
-          if (seat) {
-            setSession(data);
-            setRoomMeta({
-              gameName: GAME_NAMES[room.currentGame] || null,
-              playerCount: room.players ? Object.keys(room.players).length : 0,
-            });
-            setVisible(true);
-          } else {
-            clearSession();
-          }
-        } else {
-          clearSession();
-        }
-        });
+    let active = true;
+    verifySession(roomStore).then((result) => {
+      if (!active || !result) return;
+      const { session: verified, room } = result;
+      setSession(verified);
+      setRoomMeta({
+        gameName: GAME_NAMES[room.currentGame as keyof typeof GAME_NAMES] || null,
+        playerCount: room.players ? Object.keys(room.players).length : 0,
       });
-    } catch {
-      clearSession();
-    }
+      setVisible(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleReconnect = async () => {
     if (!session) return;
     setLoading(true);
-    const snap = await get(ref(db, `rooms/${session.roomId}`));
-    if (!snap.exists()) {
-      clearSession();
-      setVisible(false);
-      return;
-    }
-    const room = snap.val();
-    safeSetItem('nickname', session.nickname);
-    setUserNickname(session.nickname);
-    if (room.status === 'playing' || room.status === 'finished') {
-      navigate(`/game/${session.roomId}`);
-    } else {
-      navigate(`/lobby/${session.roomId}`);
+    try {
+      const room = await roomStore.getRoom(session.roomId);
+      if (!room) {
+        clearSession();
+        setVisible(false);
+        return;
+      }
+      safeSetItem('nickname', session.nickname);
+      setUserNickname(session.nickname);
+      if (room.status === 'playing' || room.status === 'finished') {
+        navigate(`/game/${session.roomId}`);
+      } else {
+        navigate(`/lobby/${session.roomId}`);
+      }
+    } finally {
+      setLoading(false);
     }
   };
 

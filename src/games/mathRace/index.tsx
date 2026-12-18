@@ -1,14 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ref, update, increment } from 'firebase/database';
-import { db } from '@/firebase';
 import { generateRound } from './mathRaceData';
-import { recordWin } from '@/components/features';
-import { recordPersonalWin, recordPersonalGame } from '@/components/features';
-import { useGameLeave } from '@/hooks';
+import { useGameLeave, useGameUpdate, useGameTimer, useActionGuard, usePersonalOutcome } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate } from '@/hooks';
-import { useGameTimer } from '@/hooks';
+import { roomStore } from '@/store';
+import { completeGameRound } from '@/store/gameOutcome';
 import { useTranslation } from 'react-i18next';
 import { feedback } from '@/utils/feedback';
 import { LogOut } from 'lucide-react';
@@ -32,12 +28,7 @@ const MathRace = () => {
     
   const inputRef = useRef<HTMLInputElement>(null);
   const autoAdvanceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const advancingRef = useRef(false);
-  const answerSubmittingRef = useRef(false);
-  const startRef = useRef(false);
-  const replayRef = useRef(false);
   const lastCountdownRef = useRef<number | null>(null);
-  const personalRecordedRef = useRef(false);
 
   const handleTimeUp = useCallback(async () => {
     if (!isHost) return;
@@ -65,6 +56,16 @@ const MathRace = () => {
   const answeredThisRound = Object.keys(answers[currentQuestion] || {});
   const answeredCount = answeredThisRound.length;
   const sortedScores = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
+  const { runGuarded: runAdvance } = useActionGuard(`${phase}:${currentQuestion}`);
+  const { runGuarded: runSubmitAnswer } = useActionGuard(`${phase}:${currentQuestion}`);
+  const { runGuarded: runStart } = useActionGuard(phase);
+  const { runGuarded: runReplay } = useActionGuard(phase);
+
+  usePersonalOutcome({
+    gameId: 'mathrace',
+    isFinished: phase === 'finished',
+    didWin: Boolean(sortedScores.length > 0 && sortedScores[0][0] === userNickname && (sortedScores[0][1] as number) > 0),
+  });
 
   const renderErrorToast = () => {
     if (!errorMsg) return null;
@@ -81,14 +82,13 @@ const MathRace = () => {
   };
 
   const handleStart = async () => {
-    if (!isHost || players.length < 2 || startRef.current) return;
-    startRef.current = true;
-    feedback('gameStart');
-    const roundQuestions = generateRound(selectedDifficulty, TOTAL_QUESTIONS);
-    const initialScores: any = {};
-    players.forEach(p => { initialScores[p] = 0; });
+    if (!isHost || players.length < 2) return;
+    await runStart(async () => {
+      feedback('gameStart');
+      const roundQuestions = generateRound(selectedDifficulty, TOTAL_QUESTIONS);
+      const initialScores: Record<string, number> = {};
+      players.forEach(p => { initialScores[p] = 0; });
 
-    try {
       await safeUpdate(`rooms/${roomId}/gameData`, {
         phase: 'playing',
         difficulty: selectedDifficulty,
@@ -98,35 +98,28 @@ const MathRace = () => {
         answers: {},
         scores: initialScores,
       });
-    } finally {
-      startRef.current = false;
-    }
+    });
   };
 
   const advanceToNext = async () => {
-    if (!isHost || advancingRef.current) return;
-    advancingRef.current = true;
-    if (autoAdvanceRef.current) {
-      clearTimeout(autoAdvanceRef.current);
-      autoAdvanceRef.current = null;
-    }
-    const nextQ = currentQuestion + 1;
-    try {
+    if (!isHost || !roomId) return;
+    await runAdvance(async () => {
+      if (autoAdvanceRef.current) {
+        clearTimeout(autoAdvanceRef.current);
+        autoAdvanceRef.current = null;
+      }
+      const nextQ = currentQuestion + 1;
       if (nextQ >= questions.length) {
-        // Gate the credit on the write landing — the latch resets below, so a
-        // failed save retries and an ungated credit would double-award.
-        const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, {
-          phase: 'finished',
-          timerEnd: null
-        });
-        if (writeOk) {
-          const sortedPlayers = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
-          const winner = sortedPlayers[0];
-          if (winner && (winner[1] as number) > 0) {
-            await recordWin(roomId!, winner[0], 'mathrace');
-          }
-          feedback('victory');
-        }
+        const winner = sortedScores[0];
+        const winners = winner && (winner[1] as number) > 0 ? [winner[0]] : [];
+        const writeOk = await completeGameRound(
+          roomStore,
+          roomId,
+          'mathrace',
+          { phase: 'finished', timerEnd: null },
+          winners
+        );
+        if (writeOk) feedback('victory');
       } else {
         feedback('newRound');
         await safeUpdate(`rooms/${roomId}/gameData`, {
@@ -135,28 +128,25 @@ const MathRace = () => {
           timerEnd: Date.now() + (QUESTION_TIME * 1000),
         });
       }
-    } finally {
-      advancingRef.current = false;
-    }
+    });
   };
 
   const handleBackToLobby = async () => {
-    if (!isHost) return;
+    if (!isHost || !roomId) return;
     if (autoAdvanceRef.current) {
       clearTimeout(autoAdvanceRef.current);
       autoAdvanceRef.current = null;
     }
-    await safeUpdate(`rooms/${roomId}`, { status: 'waiting', currentGame: null, gameData: null });
+    await roomStore.returnToLobby(roomId);
   };
 
   const handleReplay = async () => {
-    if (!isHost || replayRef.current) return;
-    replayRef.current = true;
-    const roundQuestions = generateRound(difficulty, TOTAL_QUESTIONS);
-    const initialScores: any = {};
-    players.forEach(p => { initialScores[p] = 0; });
+    if (!isHost) return;
+    await runReplay(async () => {
+      const roundQuestions = generateRound(difficulty, TOTAL_QUESTIONS);
+      const initialScores: Record<string, number> = {};
+      players.forEach(p => { initialScores[p] = 0; });
 
-    try {
       await safeUpdate(`rooms/${roomId}/gameData`, {
         phase: 'playing',
         questions: roundQuestions,
@@ -166,48 +156,34 @@ const MathRace = () => {
         scores: initialScores,
       });
       feedback('gameStart');
-    } finally {
-      replayRef.current = false;
-    }
+    });
   };
 
   const handleSubmitAnswer = async () => {
-    if (hasAnswered || alreadyAnswered || phase !== 'playing') return;
-    if (answerSubmittingRef.current) return;
+    if (hasAnswered || alreadyAnswered || phase !== 'playing' || !roomId) return;
     const numAnswer = parseInt(inputValue, 10);
     if (isNaN(numAnswer)) return;
-    answerSubmittingRef.current = true;
 
-    const timerEnd = gameData.timerEnd || 0;
-    const timeLeftLocal = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
-    const isCorrect = numAnswer === questions[currentQuestion]?.answer;
-    const points = isCorrect ? Math.max(1, timeLeftLocal) : 0;
+    await runSubmitAnswer(async () => {
+      const timerEnd = gameData.timerEnd || 0;
+      const timeLeftLocal = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
+      const isCorrect = numAnswer === questions[currentQuestion]?.answer;
+      const points = isCorrect ? Math.max(1, timeLeftLocal) : 0;
 
-    if (isCorrect) feedback('correctGuess');
+      if (isCorrect) feedback('correctGuess');
 
-    try {
-      // Answer + score in ONE multi-path write: two separate updates left a
-      // window where an answer landed without its points, and setting
-      // hasAnswered before the write dead-locked the input when it failed.
-      let ok = true;
-      try {
-        await update(ref(db, `rooms/${roomId}/gameData`), {
-          [`answers/${currentQuestion}/${userNickname}`]: {
-            answer: numAnswer,
-            correct: isCorrect,
-            points,
-            answeredAt: Date.now(),
-          },
-          [`scores/${userNickname}`]: increment(points),
-        });
-      } catch {
-        ok = false;
-      }
+      const ok = await roomStore.patchGameData(roomId, {
+        [`answers/${currentQuestion}/${userNickname}`]: {
+          answer: numAnswer,
+          correct: isCorrect,
+          points,
+          answeredAt: Date.now(),
+        },
+        [`scores/${userNickname}`]: roomStore.adapter.increment(points),
+      });
       if (ok) setHasAnswered(true);
       else setErrorMsg(t('common.error') || 'เกิดข้อผิดพลาด ลองอีกครั้ง');
-    } finally {
-      answerSubmittingRef.current = false;
-    }
+    });
   };
 
   const handleKeyDown = (e: any) => {
@@ -216,20 +192,6 @@ const MathRace = () => {
       handleSubmitAnswer();
     }
   };
-
-  useEffect(() => {
-    if (phase === 'waiting' || phase === 'playing') personalRecordedRef.current = false;
-  }, [phase]);
-
-  useEffect(() => {
-    if (phase !== 'finished' || personalRecordedRef.current) return;
-    personalRecordedRef.current = true;
-    recordPersonalGame('mathrace');
-    const sorted = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
-    if (sorted.length > 0 && sorted[0][0] === userNickname && (sorted[0][1] as number) > 0) {
-      recordPersonalWin('mathrace');
-    }
-  }, [phase, scores, userNickname]);
 
   const prevQuestionRef = useRef<number>(currentQuestion);
   useEffect(() => {

@@ -1,21 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ref, update } from 'firebase/database';
-import { db } from '@/firebase';
 import { RotateCcw, LogOut, Pencil, Maximize2, X } from 'lucide-react';
 import { feedback } from '@/utils/feedback';
-import { recordWin } from '@/components/features';
-import { recordPersonalWin, recordPersonalGame } from '@/components/features';
-import { useGameLeave } from '@/hooks';
-import { useTurnNotification } from '@/hooks';
-import { useGameTimer } from '@/hooks';
+import { useGameLeave, useTurnNotification, useGameTimer, useGameUpdate, useActionGuard, usePersonalOutcome } from '@/hooks';
 import { useTranslation } from 'react-i18next';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate } from '@/hooks';
+import { roomStore } from '@/store';
+import { completeGameRound } from '@/store/gameOutcome';
 import { TimerDisplay } from '@/components/game-ui';
-import { LeaveConfirmModal } from '@/components/ui';
-import { NeonCard } from '@/components/ui';
-import { GiantButton } from '@/components/ui';
+import { LeaveConfirmModal, NeonCard, GiantButton } from '@/components/ui';
 import { WORD_CATEGORIES, ALL_WORDS, TURN_TIME_OPTIONS, ROUNDS_OPTIONS } from './fakeArtistData';
 import { shuffle, getRandomWord } from './fakeArtistLogic';
 import { WaitingPhase, RevealPhase, DrawingPhase, VotingPhase, FakeGuessPhase, FinishedPhase } from './phases';
@@ -84,14 +77,9 @@ const FakeArtist: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fullCanvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const personalRecordedRef = useRef(false);
-  const advancingRef = useRef(false);
-  const autoSkipRef = useRef(false);
   const voteProcessedRef = useRef(false);
   const guessWatchdogRef = useRef(false);
-  const fakeGuessRef = useRef(false);
   const lastPointRef = useRef(null);
-  const timerExpiredRef = useRef(false);
   const drawHandlersRef = useRef({ startDraw: (e:any) => {}, moveDraw: (e:any) => {}, endDraw: (e:any) => {} });
 
   // Derived variables
@@ -120,8 +108,38 @@ const FakeArtist: React.FC = () => {
   const iAmFakeArtist = fakeArtist === userNickname;
   const secretSyllables = countSyllables(secretWord);
 
-  const { timeLeft } = useGameTimer(timerEnd);
+  const { runGuarded: runAdvance } = useActionGuard(`${phase}:${currentRound}`);
+  const { runGuarded: runFakeGuess } = useActionGuard(phase);
+
+  const handleTurnExpire = useCallback(() => {
+    feedback('timeUp');
+    if (!isHost || !roomId || turnOrder.length === 0) return;
+    setSkippedPlayer(currentPlayer);
+    setTimeout(() => setSkippedPlayer(null), 2000);
+    const newTurnsPlayed = turnsPlayed + 1;
+    const nextIndex = (currentTurnIndex + 1) % turnOrder.length;
+    const nextRound = currentRound + (currentTurnIndex + 1 >= turnOrder.length ? 1 : 0);
+    const nextPhase = newTurnsPlayed >= totalTurnsNeeded ? 'voting' : 'drawing';
+    roomStore.patchGameData(roomId, {
+      currentTurnIndex: nextIndex,
+      currentRound: nextRound,
+      turnsPlayed: newTurnsPlayed,
+      phase: nextPhase,
+      turnStartedAt: Date.now(),
+    });
+  }, [isHost, roomId, currentPlayer, turnsPlayed, currentTurnIndex, turnOrder.length, currentRound, totalTurnsNeeded]);
+
+  const { timeLeft } = useGameTimer(timerEnd, handleTurnExpire);
   useTurnNotification(isMyTurn, phase === 'drawing' ? 'playing' : phase);
+
+  const didWinFakeArtist =
+    (voteResult === 'artists_win' && !iAmFakeArtist) ||
+    ((voteResult === 'fake_wins' || voteResult === 'fake_guessed') && iAmFakeArtist);
+  usePersonalOutcome({
+    gameId: 'fakeartist',
+    isFinished: phase === 'finished',
+    didWin: didWinFakeArtist,
+  });
 
   useEffect(() => {
     if (phase === 'drawing' && currentPlayer) {
@@ -132,20 +150,8 @@ const FakeArtist: React.FC = () => {
   }, [phase, currentTurnIndex, currentPlayer]);
 
   useEffect(() => {
-    if (phase === 'waiting') personalRecordedRef.current = false;
     if (phase === 'voting') voteProcessedRef.current = false;
   }, [phase]);
-
-  useEffect(() => {
-    if (phase !== 'finished' || personalRecordedRef.current) return;
-    personalRecordedRef.current = true;
-    recordPersonalGame('fakeartist');
-    if (voteResult === 'artists_win' && !iAmFakeArtist) {
-      recordPersonalWin('fakeartist');
-    } else if ((voteResult === 'fake_wins' || voteResult === 'fake_guessed') && iAmFakeArtist) {
-      recordPersonalWin('fakeartist');
-    }
-  }, [phase, voteResult, iAmFakeArtist]);
 
   useEffect(() => {
     const resizeCanvas = () => {
@@ -160,50 +166,10 @@ const FakeArtist: React.FC = () => {
   }, [phase]);
 
   useEffect(() => {
-    if (phase !== 'drawing') {
-      timerExpiredRef.current = false;
-      autoSkipRef.current = false;
-      return;
+    if (phase === 'drawing' && timeLeft <= 6 && timeLeft > 0) {
+      feedback('countdown');
     }
-
-    if (timeLeft <= 6 && timeLeft > 0) feedback('countdown');
-
-    // Guard against a stale timeLeft===0 on the commit where an advance echo
-    // lands (useGameTimer defers setTimeLeft): only treat it as expired when
-    // the wall clock agrees this turn really is over.
-    const reallyExpired = Date.now() >= turnStartedAt + turnTime * 1000 - 1500;
-    if (timeLeft === 0 && reallyExpired && !timerExpiredRef.current) {
-      timerExpiredRef.current = true;
-      feedback('timeUp');
-      if (isHost && !autoSkipRef.current) {
-        autoSkipRef.current = true;
-        setSkippedPlayer(currentPlayer);
-        setTimeout(() => setSkippedPlayer(null), 2000);
-        const newTurnsPlayed = turnsPlayed + 1;
-        const nextIndex = (currentTurnIndex + 1) % turnOrder.length;
-        const nextRound = currentRound + (currentTurnIndex + 1 >= turnOrder.length ? 1 : 0);
-        const nextPhase = newTurnsPlayed >= totalTurnsNeeded ? 'voting' : 'drawing';
-        update(ref(db, `rooms/${roomId}/gameData`), {
-          currentTurnIndex: nextIndex,
-          currentRound: nextRound,
-          turnsPlayed: newTurnsPlayed,
-          phase: nextPhase,
-          turnStartedAt: Date.now(),
-        });
-      }
-    }
-  }, [timeLeft, phase, isHost, currentTurnIndex, currentPlayer, currentRound, roomId, totalTurnsNeeded, turnOrder.length, turnsPlayed, turnStartedAt, turnTime]);
-
-  // Re-arm the expiry latches at the start of each turn. Declared AFTER the
-  // expiry effect above: on the commit where the host's advance write echoes
-  // back, useGameTimer's deferred setTimeLeft hasn't landed yet and timeLeft is
-  // still the stale 0 — if this ran first it would clear the latches and let
-  // the stale-0 expiry fire again. (The wall-clock guard above is the second
-  // layer of defense.)
-  useEffect(() => {
-    timerExpiredRef.current = false;
-    autoSkipRef.current = false;
-  }, [turnStartedAt]);
+  }, [timeLeft, phase]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -287,11 +253,14 @@ const FakeArtist: React.FC = () => {
         if (!ok) voteProcessedRef.current = false; // failed save — allow the tally to retry
         return;
       }
-      // Credit only after the finish lands — otherwise the latch reset below
-      // lets the retry award the same win twice.
-      const ok = await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'finished', voteResult: 'fake_wins' });
-      if (!ok) { voteProcessedRef.current = false; return; }
-      recordWin(roomId || '', fakeArtist, 'fakeartist');
+      const ok = await completeGameRound(
+        roomStore,
+        roomId || '',
+        'fakeartist',
+        { phase: 'finished', voteResult: 'fake_wins' },
+        fakeArtist ? [fakeArtist] : []
+      );
+      if (!ok) voteProcessedRef.current = false;
     })();
   }, [votes, phase, players, roomData, isHost, fakeArtist, roomId, safeUpdate]);
 
@@ -303,20 +272,23 @@ const FakeArtist: React.FC = () => {
       guessWatchdogRef.current = false;
       return;
     }
-    if (!isHost || !fakeArtist || roomData?.players?.[fakeArtist]) return;
+    if (!isHost || !fakeArtist || !roomId || roomData?.players?.[fakeArtist]) return;
     if (guessWatchdogRef.current) return;
     guessWatchdogRef.current = true;
     (async () => {
-      // Latched: roomData commits land constantly here (presence, votes), and
-      // an unlatched watchdog re-fired this whole block per commit, stacking
-      // duplicate recordWin credits until the phase echo arrived.
-      const ok = await safeUpdate(`rooms/${roomId}/gameData`, { phase: 'finished', voteResult: 'artists_win' });
-      if (!ok) { guessWatchdogRef.current = false; return; }
-      turnOrder.forEach((name: string) => {
-        if (name !== fakeArtist && roomData?.players?.[name]) recordWin(roomId || '', name, 'fakeartist');
-      });
+      const artistWinners = turnOrder.filter(
+        (name: string) => name !== fakeArtist && roomData?.players?.[name]
+      );
+      const ok = await completeGameRound(
+        roomStore,
+        roomId,
+        'fakeartist',
+        { phase: 'finished', voteResult: 'artists_win' },
+        artistWinners
+      );
+      if (!ok) guessWatchdogRef.current = false;
     })();
-  }, [phase, isHost, fakeArtist, roomId, roomData, turnOrder, safeUpdate]);
+  }, [phase, isHost, fakeArtist, roomId, roomData, turnOrder]);
 
   const renderErrorToast = () => errorMsg ? (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-4 py-2 rounded-2xl font-bold text-sm shadow-xl">
@@ -412,31 +384,30 @@ const FakeArtist: React.FC = () => {
   }, [startDraw, moveDraw, endDraw]);
 
   const handleStartGame = async () => {
-    if (!isHost || advancingRef.current) return;
+    if (!isHost) return;
     if (wordMode === 'custom' && !customWord.trim()) return;
-    advancingRef.current = true;
-    feedback('gameStart');
+    await runAdvance(async () => {
+      feedback('gameStart');
 
-    let word;
-    if (wordMode === 'custom' && customWord.trim()) {
-      word = customWord.trim();
-    } else if (wordMode === 'category') {
-      const catWords = WORD_CATEGORIES[selectedCategory as keyof typeof WORD_CATEGORIES]?.words || ALL_WORDS;
-      const available = catWords.filter(w => !usedWords.includes(w));
-      const pool = available.length > 0 ? available : catWords;
-      word = pool[Math.floor(Math.random() * pool.length)];
-    } else {
-      const available = ALL_WORDS.filter(w => !usedWords.includes(w));
-      const pool = available.length > 0 ? available : ALL_WORDS;
-      word = pool[Math.floor(Math.random() * pool.length)];
-    }
-    const fake = players[Math.floor(Math.random() * players.length)];
-    const order = shuffle(players);
-    const startIndex = Math.floor(Math.random() * order.length);
-    const colors: Record<string, string> = {};
-    players.forEach((p, i) => { colors[p] = PLAYER_COLORS[i % PLAYER_COLORS.length]; });
+      let word;
+      if (wordMode === 'custom' && customWord.trim()) {
+        word = customWord.trim();
+      } else if (wordMode === 'category') {
+        const catWords = WORD_CATEGORIES[selectedCategory as keyof typeof WORD_CATEGORIES]?.words || ALL_WORDS;
+        const available = catWords.filter(w => !usedWords.includes(w));
+        const pool = available.length > 0 ? available : catWords;
+        word = pool[Math.floor(Math.random() * pool.length)];
+      } else {
+        const available = ALL_WORDS.filter(w => !usedWords.includes(w));
+        const pool = available.length > 0 ? available : ALL_WORDS;
+        word = pool[Math.floor(Math.random() * pool.length)];
+      }
+      const fake = players[Math.floor(Math.random() * players.length)];
+      const order = shuffle(players);
+      const startIndex = Math.floor(Math.random() * order.length);
+      const colors: Record<string, string> = {};
+      players.forEach((p, i) => { colors[p] = PLAYER_COLORS[i % PLAYER_COLORS.length]; });
 
-    try {
       await safeUpdate(`rooms/${roomId}/gameData`, {
         phase: 'reveal',
         secretWord: word,
@@ -457,9 +428,7 @@ const FakeArtist: React.FC = () => {
         startTime: Date.now(),
       });
       setCustomWord('');
-    } finally {
-      advancingRef.current = false;
-    }
+    });
   };
 
   const handleStartDrawing = async () => {
@@ -473,40 +442,26 @@ const FakeArtist: React.FC = () => {
   };
 
   const handleFakeGuess = async () => {
-    if (!iAmFakeArtist || !guessInput.trim()) return;
-    if (fakeGuessRef.current) return; // double-tap within the echo window double-credited everyone
-    fakeGuessRef.current = true;
-    try {
+    if (!iAmFakeArtist || !guessInput.trim() || !roomId) return;
+    await runFakeGuess(async () => {
       const correct = guessInput.trim().toLowerCase() === secretWord.toLowerCase();
       const result = correct ? 'fake_guessed' : 'artists_win';
-      const writeOk = await safeUpdate(`rooms/${roomId}/gameData`, {
-        phase: 'finished',
-        fakeGuess: guessInput.trim(),
-        voteResult: result,
-      });
-      if (!writeOk) return; // latch resets below — the guess can be retried
-      if (correct) {
-        recordWin(roomId || '', fakeArtist, 'fakeartist');
-      } else {
-        // Artists caught the fake and held them to a wrong guess — credit the
-        // artists too (previously this outcome recorded no win at all). Players
-        // live at roomData.players; gameData never has a players key, so the old
-        // gameData.players guard made this loop dead code.
-        turnOrder.forEach((name: string) => {
-          if (name !== fakeArtist && roomData?.players?.[name]) {
-            recordWin(roomId || '', name, 'fakeartist');
-          }
-        });
-      }
-    } finally {
-      fakeGuessRef.current = false;
-    }
+      const winners = correct
+        ? [fakeArtist]
+        : turnOrder.filter((name: string) => name !== fakeArtist && roomData?.players?.[name]);
+      await completeGameRound(
+        roomStore,
+        roomId,
+        'fakeartist',
+        { phase: 'finished', fakeGuess: guessInput.trim(), voteResult: result },
+        winners
+      );
+    });
   };
 
   const handlePlayAgain = async () => {
-    if (!isHost || advancingRef.current) return;
-    advancingRef.current = true;
-    try {
+    if (!isHost) return;
+    await runAdvance(async () => {
       await safeUpdate(`rooms/${roomId}/gameData`, {
         phase: 'waiting',
         secretWord: null,
@@ -522,9 +477,7 @@ const FakeArtist: React.FC = () => {
         voteResult: null,
         fakeGuess: null,
       });
-    } finally {
-      advancingRef.current = false;
-    }
+    });
   };
 
   const handleBackToLobby = async () => {
