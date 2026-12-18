@@ -310,58 +310,67 @@ const Lobby: React.FC = () => {
         )}
       </AnimatePresence>
 
-      <div className="flex-center gap-3 mb-4 flex-wrap">
-        <div className="inline-flex items-center gap-2 bg-slate-800 border border-neon-blue/50 rounded-full px-4 py-2 shadow-neon-blue">
-          <span className="w-2.5 h-2.5 bg-neon-blue rounded-full animate-pulse shadow-[0_0_8px_#00f0ff]"></span>
-          <span className="text-[12px] font-black text-white uppercase tracking-wider">Players: {playersList.length}</span>
+      <div className="flex-center md:justify-between gap-3 mb-5 flex-wrap">
+        <div className="inline-flex items-center gap-2 bg-kingdom-midnight/85 border border-kingdom-gold/40 rounded-full px-4 py-2 shadow-gold">
+          <span className="w-2.5 h-2.5 bg-kingdom-gold rounded-full animate-pulse shadow-[0_0_8px_#F5C451]"></span>
+          <span className="text-[12px] font-extrabold text-kingdom-cream uppercase tracking-wider">Players: {playersList.length}</span>
         </div>
-        <Scoreboard roomId={roomId || ''} isHost={isHost} />
-        <PersonalStats />
-        <ConnectionIndicator />
+        <div className="flex items-center gap-2.5 flex-wrap justify-center">
+          <Scoreboard roomId={roomId || ''} isHost={isHost} />
+          <PersonalStats />
+          <ConnectionIndicator />
+        </div>
       </div>
 
-      <PlayerList 
-        playersList={playersList} 
-        userNickname={userNickname} 
-        isHost={isHost} 
-        handleKickPlayer={handleKickPlayer}
-        onTransferHost={isHost ? (name) => { vibrateLight(); setTransferTarget(name); } : undefined}
-      />
+      {/* Responsive 2-column layout on Tablet/Desktop; single-column on Mobile */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start flex-1">
+        <div className="lg:col-span-4 lg:sticky lg:top-6">
+          <PlayerList 
+            playersList={playersList} 
+            userNickname={userNickname} 
+            isHost={isHost} 
+            handleKickPlayer={handleKickPlayer}
+            onTransferHost={isHost ? (name) => { vibrateLight(); setTransferTarget(name); } : undefined}
+          />
+        </div>
 
-      {isHost ? (
-        /* Gate the min-players check on seats actually connected — offline
-           ghosts linger up to 10 min and used to let the host start a
-           4-player game with only 2 people present. */
-        <GameSelector
-          selectedGame={selectedGame}
-          setSelectedGame={setSelectedGame}
-          setShowTutorial={setShowTutorial}
-          handleStartGame={handleStartGame}
-          playersCount={playersList.filter((p) => p.online !== false).length}
-          vibrateLight={vibrateLight}
-        />
-      ) : (
-        <section className="glass-panel flex-center flex-col gap-6 p-8 flex-1 relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-b from-neon-blue/5 to-transparent"></div>
-          
-          <motion.div 
-            animate={{ scale: [1, 1.1, 1] }}
-            transition={{ repeat: Infinity, duration: 2 }}
-            className="w-24 h-24 rounded-full bg-slate-800 border-2 border-neon-blue flex-center shadow-neon-blue text-5xl relative z-10"
-          >
-            🎮
-          </motion.div>
-          <div className="text-center relative z-10">
-            <h2 className="font-display font-black text-2xl text-white uppercase tracking-widest mb-2">Standby</h2>
-            <p className="text-neon-blue text-[13px] font-bold uppercase tracking-widest">Waiting for Host...</p>
-          </div>
-          <div className="flex gap-2 mt-2 relative z-10">
-            <span className="w-2 h-2 bg-neon-blue rounded-full animate-pulse shadow-[0_0_8px_#00f0ff]"></span>
-            <span className="w-2 h-2 bg-neon-pink rounded-full animate-pulse shadow-[0_0_8px_#ff1493]" style={{animationDelay:'0.3s'}}></span>
-            <span className="w-2 h-2 bg-neon-green rounded-full animate-pulse shadow-[0_0_8px_#39ff14]" style={{animationDelay:'0.6s'}}></span>
-          </div>
-        </section>
-      )}
+        <div className="lg:col-span-8 flex flex-col flex-1">
+          {isHost ? (
+            /* Gate the min-players check on seats actually connected — offline
+               ghosts linger up to 10 min and used to let the host start a
+               4-player game with only 2 people present. */
+            <GameSelector
+              selectedGame={selectedGame}
+              setSelectedGame={setSelectedGame}
+              setShowTutorial={setShowTutorial}
+              handleStartGame={handleStartGame}
+              playersCount={playersList.filter((p) => p.online !== false).length}
+              vibrateLight={vibrateLight}
+            />
+          ) : (
+            <section className="card-glass flex-center flex-col gap-6 p-8 sm:p-10 flex-1 relative overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-b from-kingdom-gold/5 to-transparent pointer-events-none"></div>
+              
+              <motion.div 
+                animate={{ scale: [1, 1.07, 1] }}
+                transition={{ repeat: Infinity, duration: 2.6 }}
+                className="w-24 h-24 rounded-full bg-kingdom-midnight border-2 border-kingdom-gold flex-center shadow-gold text-5xl relative z-10"
+              >
+                👑
+              </motion.div>
+              <div className="text-center relative z-10">
+                <h2 className="font-display font-black text-2xl text-kingdom-cream tracking-wide mb-2">เตรียมพร้อมเข้าสู่อาณาจักร</h2>
+                <p className="text-kingdom-gold text-[13px] font-bold tracking-wider">กำลังรอ Host เลือกเกม...</p>
+              </div>
+              <div className="flex gap-2 mt-2 relative z-10">
+                <span className="w-2 h-2 bg-kingdom-gold rounded-full animate-pulse shadow-[0_0_8px_#F5C451]"></span>
+                <span className="w-2 h-2 bg-kingdom-pink rounded-full animate-pulse shadow-[0_0_8px_#F9A8D4]" style={{animationDelay:'0.3s'}}></span>
+                <span className="w-2 h-2 bg-kingdom-lavender rounded-full animate-pulse shadow-[0_0_8px_#C4B5FD]" style={{animationDelay:'0.6s'}}></span>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

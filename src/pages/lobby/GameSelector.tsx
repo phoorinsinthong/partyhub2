@@ -106,23 +106,25 @@ const GameSelector: React.FC<GameSelectorProps> = ({
             <h4 className="mb-2.5 font-bold text-[11px] text-slate-400 uppercase tracking-widest border-b border-slate-800 pb-1">
               {category.label}
             </h4>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {category.games.map((game) => (
                 <button
                   key={game.id}
-                  className={`rounded-2xl p-3 flex flex-col items-center gap-2 border-2 transition-all active:scale-95 relative overflow-hidden ${
+                  className={`rounded-2xl p-3.5 min-h-[104px] flex flex-col items-center justify-center gap-2 border transition-all active:scale-95 relative overflow-hidden cursor-pointer ${
                     selectedGame === game.id 
-                      ? 'bg-slate-800 border-neon-blue shadow-neon-blue' 
-                      : 'bg-slate-900/50 border-slate-700/50 hover:border-slate-600'
+                      ? 'bg-gradient-to-b from-kingdom-royal/90 to-kingdom-midnight border-kingdom-gold shadow-gold' 
+                      : 'bg-kingdom-deep/55 border-kingdom-lavender/20 hover:border-kingdom-gold/45 hover:bg-kingdom-midnight/75'
                   }`}
                   onClick={() => { vibrateLight(); setSelectedGame(game.id); }}
                 >
                   {selectedGame === game.id && (
-                    <div className="absolute inset-0 bg-gradient-to-b from-neon-blue/10 to-transparent pointer-events-none"></div>
+                    <div className="absolute inset-0 bg-gradient-to-b from-kingdom-gold/12 to-transparent pointer-events-none"></div>
                   )}
                   <span className="text-3xl relative z-10 drop-shadow-md">{game.icon}</span>
-                  <span className="font-bold text-[13px] text-white relative z-10">{game.name}</span>
-                  <span className="text-[10px] font-bold text-slate-500 bg-slate-950 px-2 py-0.5 rounded-md relative z-10">MIN {game.minPlayers}</span>
+                  <span className="font-bold text-[13px] text-kingdom-cream relative z-10 text-center leading-tight">{game.name}</span>
+                  <span className="text-[10px] font-bold text-kingdom-lavender bg-kingdom-deep/80 border border-kingdom-lavender/15 px-2 py-0.5 rounded-md relative z-10">
+                    ขั้นต่ำ {game.minPlayers} คน
+                  </span>
                 </button>
               ))}
             </div>

@@ -70,31 +70,32 @@ const ReconnectBanner = () => {
           transition={{ duration: 0.2 }}
           className="mb-3 overflow-hidden"
         >
-          <div className="card p-4 border-2 border-sage-200">
+          <div className="card-glass p-4 border border-kingdom-gold/45 shadow-gold">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-sage-100 flex-center shrink-0">
-                <RotateCcw size={18} className="text-sage-600" />
+              <div className="w-11 h-11 rounded-2xl bg-kingdom-gold/15 border border-kingdom-gold/40 flex-center shrink-0">
+                <RotateCcw size={18} className="text-kingdom-gold" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[13px] font-bold text-olive-700">คุณเคยอยู่ในห้อง</p>
-                <p className="text-[15px] font-black text-sage-600 tracking-wider font-display">{session?.roomId}</p>
+                <p className="text-[12px] font-semibold text-kingdom-lavender">คุณเคยอยู่ในห้อง</p>
+                <p className="text-[17px] font-black text-kingdom-gold tracking-[0.2em] font-display">{session?.roomId}</p>
                 {roomMeta && (
-                  <p className="text-[11px] text-olive-400 font-semibold mt-0.5">
+                  <p className="text-[12px] text-kingdom-cream/80 font-medium mt-0.5">
                     {[roomMeta.gameName, roomMeta.playerCount ? `${roomMeta.playerCount} คน` : null].filter(Boolean).join(' • ')}
                   </p>
                 )}
               </div>
               <button
                 onClick={handleDismiss}
-                className="w-8 h-8 rounded-xl bg-olive-50 flex-center text-olive-300 active:bg-olive-100 shrink-0"
+                aria-label="ปิดแถบกลับเข้าห้อง"
+                className="w-11 h-11 rounded-xl bg-kingdom-deep/60 border border-kingdom-lavender/20 flex-center text-kingdom-lavender hover:text-kingdom-cream active:scale-95 transition-all shrink-0"
               >
-                <X size={14} />
+                <X size={16} />
               </button>
             </div>
             <button
               onClick={handleReconnect}
               disabled={loading}
-              className="btn btn-primary w-full mt-3 py-3 text-[14px]"
+              className="btn btn-gold w-full mt-3 py-3 text-[14px] font-extrabold"
             >
               <RotateCcw size={15} className={loading ? 'animate-spin' : ''} />
               {loading ? 'กำลังเชื่อมต่อ...' : 'กลับเข้าห้อง'}

@@ -167,7 +167,7 @@ const GameRoom: React.FC = () => {
   };
 
   return (
-    <div className="animate-fade-in flex flex-col flex-1">
+    <div className="animate-fade-in flex flex-col flex-1 w-full max-w-3xl mx-auto">
       {actionError && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-4 py-2 rounded-2xl font-bold text-sm shadow-xl">
           {actionError}
@@ -243,27 +243,36 @@ const GameRoom: React.FC = () => {
         )}
       </AnimatePresence>
 
-      <div className="flex justify-between items-center py-2 mb-3">
+      <div className="flex justify-between items-center py-2.5 px-3 mb-4 rounded-2xl bg-kingdom-midnight/80 border border-kingdom-gold/25 backdrop-blur-md shadow-soft gap-2 flex-wrap">
         <div className="flex items-center gap-2.5">
           <span className="text-xl">{meta.icon}</span>
-          <span className="font-display font-bold text-[15px] text-white">{meta.name}</span>
+          <span className="font-display font-bold text-[15px] text-kingdom-cream">{meta.name}</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Scoreboard roomId={roomId || ''} isHost={isHost} />
           <ConnectionIndicator />
           {isHost && PARTY_GAMES.includes(roomData.currentGame) && (
-            <button className="bg-slate-800 border border-slate-700 text-slate-300 font-bold rounded-xl py-2 px-3 text-[12px] min-h-[42px]" onClick={() => setShowGameSwitcher(true)}>
-              <ArrowLeftRight size={13} /> เปลี่ยน
+            <button
+              className="bg-kingdom-deep/75 border border-kingdom-gold/30 text-kingdom-cream font-bold rounded-xl py-2 px-3 text-[12px] min-h-[44px] inline-flex items-center gap-1.5 hover:border-kingdom-gold/60 active:scale-95 transition-all"
+              onClick={() => setShowGameSwitcher(true)}
+            >
+              <ArrowLeftRight size={14} className="text-kingdom-gold" /> เปลี่ยน
             </button>
           )}
           <GameGuide gameId={roomData.currentGame} />
           {isHost ? (
-            <button className="bg-slate-800 border border-slate-700 text-slate-300 font-bold rounded-xl py-2 px-3 text-[12px] min-h-[42px]" onClick={handleBack}>
-              <RefreshCw size={13} /> จบเกม
+            <button
+              className="bg-kingdom-deep/75 border border-kingdom-gold/30 text-kingdom-cream font-bold rounded-xl py-2 px-3 text-[12px] min-h-[44px] inline-flex items-center gap-1.5 hover:border-kingdom-gold/60 active:scale-95 transition-all"
+              onClick={handleBack}
+            >
+              <RefreshCw size={14} className="text-kingdom-gold" /> จบเกม
             </button>
           ) : (
-            <button className="bg-slate-800 border border-slate-700 text-slate-300 font-bold rounded-xl py-2 px-3 text-[12px] min-h-[42px]" onClick={handleLeaveGame}>
-              <LogOut size={13} /> ออก
+            <button
+              className="bg-kingdom-deep/75 border border-kingdom-pink/35 text-kingdom-pink font-bold rounded-xl py-2 px-3 text-[12px] min-h-[44px] inline-flex items-center gap-1.5 hover:border-kingdom-pink/70 active:scale-95 transition-all"
+              onClick={handleLeaveGame}
+            >
+              <LogOut size={14} /> ออก
             </button>
           )}
         </div>

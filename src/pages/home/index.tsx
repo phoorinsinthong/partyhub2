@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { QrCode, X, Sparkles } from 'lucide-react';
+import { QrCode, X, Sparkles, Crown, Users, Zap, ShieldCheck } from 'lucide-react';
 import { roomStore } from '@/store';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
@@ -195,19 +195,23 @@ const Home: React.FC = () => {
         )}
       </AnimatePresence>
 
-      <header className="relative pt-4 pb-4 mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <header className="relative pt-2 pb-4 mb-3 md:mb-6 flex items-center justify-between border-b border-kingdom-gold/15">
+        <div className="flex items-center gap-3.5">
           <div className="relative">
-            <div className="w-12 h-12 rounded-2xl bg-slate-800 flex-center shadow-[0_0_15px_rgba(0,240,255,0.3)] border border-neon-blue/50 overflow-hidden pixel-logo-frame">
-              <img src="./favicon.svg" alt="Party Hub" className="w-8 h-8" style={{ imageRendering: 'pixelated' }} />
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-kingdom-royal to-kingdom-purple flex-center shadow-gold border border-kingdom-gold/50 overflow-hidden">
+              <Crown size={22} className="text-kingdom-gold drop-shadow" />
             </div>
-            <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-slate-900 border border-neon-pink flex-center animate-pulse">
-              <Sparkles size={8} className="text-neon-pink" />
+            <div className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-kingdom-deep border border-kingdom-gold/70 flex-center">
+              <Sparkles size={10} className="text-kingdom-gold" />
             </div>
           </div>
           <div>
-            <h1 className="font-display text-[18px] font-black text-white tracking-wider uppercase">Party Hub</h1>
-            <p className="text-neon-blue text-[11px] font-bold tracking-widest uppercase">Neon Edition</p>
+            <h1 className="font-display text-[20px] sm:text-[22px] font-black text-kingdom-cream tracking-wide leading-tight">
+              Party Hub
+            </h1>
+            <p className="text-kingdom-gold text-[11px] font-bold tracking-[0.18em] uppercase">
+              Magical Kingdom
+            </p>
           </div>
         </div>
 
@@ -215,7 +219,8 @@ const Home: React.FC = () => {
           <SoundToggle />
           <button
             onClick={() => { vibrateLight(); setShowQR(true); }}
-            className="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex-center text-slate-300 hover:text-white active:scale-95 shadow-sm transition-transform"
+            aria-label="แชร์ QR เข้าเว็บ"
+            className="w-11 h-11 rounded-2xl bg-kingdom-midnight/85 border border-kingdom-gold/30 flex-center text-kingdom-gold hover:border-kingdom-gold/70 hover:bg-kingdom-royal/60 active:scale-95 shadow-soft transition-all"
           >
             <QrCode size={18} />
           </button>
@@ -254,72 +259,112 @@ const Home: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {!inviteCode && <ReconnectBanner />}
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-8 items-start">
+        {/* Left column on Tablet/Desktop: Enchanted Kingdom Welcome + Invite/Reconnect */}
+        <div className="md:col-span-5 flex flex-col gap-4">
+          <div className="hidden md:flex flex-col gap-4 card-glass p-6 relative overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-kingdom-gold/10 blur-2xl pointer-events-none"
+            />
+            <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-kingdom-gold/15 border border-kingdom-gold/35 text-kingdom-gold text-[11px] font-bold tracking-wider uppercase">
+              <Sparkles size={12} /> 19 เกมปาร์ตี้พร้อมเล่น
+            </div>
+            <h2 className="font-display text-2xl lg:text-3xl font-extrabold text-kingdom-cream leading-snug">
+              เปิดอาณาจักรปาร์ตี้<br />
+              <span className="text-kingdom-gold">สนุกกับเพื่อนได้ทันที</span>
+            </h2>
+            <p className="text-sm text-kingdom-lavender/90 leading-relaxed">
+              สร้างห้องแล้วแชร์ QR ให้เพื่อนสแกนเข้าได้ในแตะเดียว ไม่ต้องสมัครสมาชิก เล่นพร้อมกันได้ทั้งมือถือ แท็บเล็ต และคอม
+            </p>
+            <div className="grid grid-cols-1 gap-2.5 pt-2 text-xs text-kingdom-cream/90">
+              <div className="flex items-center gap-2.5 bg-kingdom-deep/55 border border-kingdom-gold/15 rounded-xl px-3.5 py-2.5">
+                <Users size={15} className="text-kingdom-gold shrink-0" />
+                <span>รองรับวงเพื่อนหน้างาน 2–100 คน แบบ Real-time</span>
+              </div>
+              <div className="flex items-center gap-2.5 bg-kingdom-deep/55 border border-kingdom-gold/15 rounded-xl px-3.5 py-2.5">
+                <Zap size={15} className="text-kingdom-pink shrink-0" />
+                <span>ชวนเข้าห้องด้วย QR / ลิงก์ตรง โอนสิทธิ์ Host ได้ทันที</span>
+              </div>
+              <div className="flex items-center gap-2.5 bg-kingdom-deep/55 border border-kingdom-gold/15 rounded-xl px-3.5 py-2.5">
+                <ShieldCheck size={15} className="text-emerald-400 shrink-0" />
+                <span>ระบบคืนชีพ Session อัตโนมัติเมื่อสลับแอปหรือเน็ตหลุด</span>
+              </div>
+            </div>
+          </div>
 
-      {inviteCode && (
-        <div className="glass-panel p-4 mb-3 border-2 border-neon-blue/60 shadow-neon-blue flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold text-neon-blue uppercase tracking-widest">ลิงก์เชิญเข้าห้อง</p>
-            <p className="text-[18px] font-black font-display tracking-[0.2em] text-white">{inviteCode}</p>
-            <p className="text-[11px] text-slate-400">ตั้งชื่อเล่นด้านล่างแล้วกดเข้าห้องได้เลย</p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={handleProceedFromSetup}
-              disabled={isSubmitting}
-              className="btn btn-primary py-2.5 px-4 text-[13px] font-black"
-            >
-              {isSubmitting ? 'กำลังเข้า...' : 'เข้าห้องเลย'}
-            </button>
-            <button
-              onClick={clearInvite}
-              title="ยกเลิกลิงก์เชิญ"
-              className="w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 flex-center text-slate-400 hover:text-white"
-            >
-              <X size={15} />
-            </button>
-          </div>
+          {!inviteCode && <ReconnectBanner />}
+
+          {inviteCode && (
+            <div className="card-glass p-4 border border-kingdom-gold/60 shadow-gold flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-kingdom-gold uppercase tracking-widest">ลิงก์เชิญเข้าห้อง</p>
+                <p className="text-[20px] font-black font-display tracking-[0.2em] text-kingdom-cream">{inviteCode}</p>
+                <p className="text-[12px] text-kingdom-lavender">ตั้งชื่อเล่นแล้วกดเข้าห้องได้เลย</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={handleProceedFromSetup}
+                  disabled={isSubmitting}
+                  className="btn btn-gold py-2.5 px-4 text-[13px] font-extrabold"
+                >
+                  {isSubmitting ? 'กำลังเข้า...' : 'เข้าห้องเลย'}
+                </button>
+                <button
+                  onClick={clearInvite}
+                  aria-label="ยกเลิกลิงก์เชิญ"
+                  title="ยกเลิกลิงก์เชิญ"
+                  className="w-11 h-11 rounded-xl bg-kingdom-deep/70 border border-kingdom-lavender/25 flex-center text-kingdom-lavender hover:text-kingdom-cream"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
-      )}
 
-      <AnimatePresence mode="wait">
-        {step === 'setup' && (
-          <SetupStep
-            nickname={nickname}
-            setNickname={setNickname}
-            error={error}
-            setError={setError}
-            avatarSeed={avatarSeed}
-            avatarGradient={avatarGradient}
-            handleAvatarSelect={handleAvatarSelect}
-            proceedToAction={inviteCode ? handleProceedFromSetup : proceedToAction}
-          />
-        )}
-        {step === 'action' && (
-          <ActionStep
-            nickname={nickname}
-            error={error}
-            setError={setError}
-            avatarSeed={avatarSeed}
-            avatarGradient={avatarGradient}
-            isSubmitting={isSubmitting}
-            handleCreateRoom={handleCreateRoom}
-            setStep={setStep}
-          />
-        )}
-        {step === 'join' && (
-          <JoinStep
-            error={error}
-            setError={setError}
-            isSubmitting={isSubmitting}
-            handleJoinRoom={handleJoinRoom}
-            setStep={setStep}
-          />
-        )}
-      </AnimatePresence>
+        {/* Right column on Tablet/Desktop: Setup / Action / Join flow */}
+        <div className="md:col-span-7 flex flex-col">
+          <AnimatePresence mode="wait">
+            {step === 'setup' && (
+              <SetupStep
+                nickname={nickname}
+                setNickname={setNickname}
+                error={error}
+                setError={setError}
+                avatarSeed={avatarSeed}
+                avatarGradient={avatarGradient}
+                handleAvatarSelect={handleAvatarSelect}
+                proceedToAction={inviteCode ? handleProceedFromSetup : proceedToAction}
+              />
+            )}
+            {step === 'action' && (
+              <ActionStep
+                nickname={nickname}
+                error={error}
+                setError={setError}
+                avatarSeed={avatarSeed}
+                avatarGradient={avatarGradient}
+                isSubmitting={isSubmitting}
+                handleCreateRoom={handleCreateRoom}
+                setStep={setStep}
+              />
+            )}
+            {step === 'join' && (
+              <JoinStep
+                error={error}
+                setError={setError}
+                isSubmitting={isSubmitting}
+                handleJoinRoom={handleJoinRoom}
+                setStep={setStep}
+              />
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
 
-      <footer className="flex-center gap-2 py-4 opacity-30 pointer-events-none mt-auto">
-        <span className="text-[10px]">👾</span><span className="text-[10px]">⚡</span><span className="text-[10px]">🎮</span><span className="text-[10px]">🌌</span>
+      <footer className="flex-center gap-2 py-4 text-kingdom-lavender/50 text-[11px] font-medium mt-auto">
+        <span>Party Hub · Enchanted Kingdom Edition</span>
       </footer>
     </div>
   );

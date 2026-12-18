@@ -1,7 +1,7 @@
 import React from 'react';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Home, Lobby, GameRoom } from '@/pages';
-import { ErrorBoundary, OfflineIndicator, InstallPrompt } from '@/components/core';
+import { ErrorBoundary, OfflineIndicator, InstallPrompt, MagicalBackdrop } from '@/components/core';
 import { ThemeProvider, useKeyboardResize } from '@/hooks';
 import { GameProvider } from '@/contexts/GameContext';
 import WerewolfModerator from '@/games/werewolf/WerewolfModerator';
@@ -15,6 +15,7 @@ function App() {
       <ThemeProvider>
         <GameProvider>
           <Router>
+            <MagicalBackdrop />
             <OfflineIndicator />
             <div className="app-container">
               <Routes>
