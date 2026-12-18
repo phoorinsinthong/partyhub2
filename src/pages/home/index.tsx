@@ -31,12 +31,7 @@ const Home: React.FC = () => {
   const [error, setError] = useState('');
   const [showQR, setShowQR] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [inviteCode, setInviteCode] = useState<string | null>(() => parseInviteCode(location.search));
-
-  useEffect(() => {
-    const parsed = parseInviteCode(location.search);
-    if (parsed) setInviteCode(parsed);
-  }, [location.search]);
+  const inviteCode = parseInviteCode(location.search);
 
   const { setUserNickname } = useGame();
 
@@ -175,7 +170,6 @@ const Home: React.FC = () => {
   };
 
   const clearInvite = () => {
-    setInviteCode(null);
     navigate('/', { replace: true });
   };
 
