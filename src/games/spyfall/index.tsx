@@ -17,7 +17,7 @@ const SPY_GUESS_WINDOW_MS = 30000;
 
 const Spyfall: React.FC = () => {
   const { roomId, roomData, userNickname, isHost } = useGame();
-  const { safeUpdate, errorMsg } = useGameUpdate(roomId);
+  const { safeUpdate, errorMsg, setErrorMsg } = useGameUpdate(roomId);
   const { vibrateLight, vibrateMedium, vibrateSuccess } = useHaptics();
 
   const nickname = userNickname || '';
@@ -147,11 +147,16 @@ const Spyfall: React.FC = () => {
       (p) => !gamePlayers[p]?.votedFor && roomPlayers[p] && roomPlayers[p].online === false
     );
 
-    const evaluateVotes = () => {
+    const evaluateVotes = (skippedOffline: boolean) => {
       if (voteResultRef.current) return;
       voteResultRef.current = true;
 
-      const result = checkVoteResult(gamePlayers, votedCount);
+      const allowPartialVotes = votedCount < gamePlayerCount;
+      if (skippedOffline || allowPartialVotes) {
+        setErrorMsg('ข้ามโหวตผู้เล่นที่หลุดการเชื่อมต่อ — กำลังสรุปผลโหวต');
+      }
+
+      const result = checkVoteResult(gamePlayers, votedCount, { allowPartialVotes });
       if (!result) {
         voteResultRef.current = false;
         return;
@@ -177,13 +182,13 @@ const Spyfall: React.FC = () => {
     };
 
     if (offlineUnvoted.length === 0) {
-      evaluateVotes();
+      evaluateVotes(false);
       return;
     }
 
-    const timer = window.setTimeout(evaluateVotes, DISCONNECT_WATCHDOG_GRACE_MS);
+    const timer = window.setTimeout(() => evaluateVotes(true), DISCONNECT_WATCHDOG_GRACE_MS);
     return () => window.clearTimeout(timer);
-  }, [gameData.players, gameData.status, roomData?.players, isHostActually, gamePlayerCount, gamePlayerList, roomId, roomData?.host, safeUpdate, finishCiviliansWin]);
+  }, [gameData.players, gameData.status, roomData?.players, isHostActually, gamePlayerCount, gamePlayerList, roomId, roomData?.host, safeUpdate, setErrorMsg, finishCiviliansWin]);
 
   // Watchdog for the post-vote spy guess. handleGuess is the only way out of
   // the forced-guess state and it lives on the spy's client alone — a spy who
@@ -202,10 +207,14 @@ const Spyfall: React.FC = () => {
 
     const resolveIfDue = async () => {
       if (cancelled || spyStallRef.current) return;
-      const seatGone = !!spyName && !gameData.players?.[spyName];
+      const roomSeat = spyName ? roomData?.players?.[spyName] : undefined;
+      const seatGone = !!spyName && (!gameData.players?.[spyName] || !roomSeat);
       const windowOver = typeof gameData.timerEnd === 'number' && Date.now() >= gameData.timerEnd;
       if (!seatGone && !windowOver) return;
       spyStallRef.current = true;
+      if (seatGone && spyName) {
+        setErrorMsg(`สปาย (${spyName}) ออกจากห้องแล้ว — ชาวบ้านชนะ!`);
+      }
       const civilians = gamePlayerList.filter((p) => !gameData.players?.[p]?.isSpy);
       const ok = await finishCiviliansWin(civilians);
       if (!ok) spyStallRef.current = false; // failed write — retry next tick
@@ -217,7 +226,7 @@ const Spyfall: React.FC = () => {
       cancelled = true;
       clearInterval(iv);
     };
-  }, [gameData.status, gameData.spyForced, gameData.spyRevealing, gameData.players, gameData.timerEnd, gamePlayerList, isHostActually, finishCiviliansWin]);
+  }, [gameData.status, gameData.spyForced, gameData.spyRevealing, gameData.players, roomData?.players, gameData.timerEnd, gamePlayerList, isHostActually, setErrorMsg, finishCiviliansWin]);
 
   const renderErrorToast = () => errorMsg ? (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-600 border border-red-500 text-white px-4 py-2 rounded-2xl font-bold text-sm shadow-[0_0_15px_rgba(220,38,38,0.5)] animate-fade-in">

@@ -4,9 +4,8 @@ import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
 import { completeGameRound } from '@/store/gameOutcome';
 import { useTranslation } from 'react-i18next';
-import { PlayingCard, LeaveConfirmModal, NeonCard, GiantButton } from '@/components/ui';
+import { PlayingCard, LeaveConfirmModal, NeonCard, GiantButton, PlayerAvatar } from '@/components/ui';
 import { createDeck, shuffleDeck, sortCardsSlaves, analyzePlay, validatePlay } from '@/utils/cards';
-import { getAvatarUrl } from '@/utils/avatars';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LogOut, RotateCcw } from 'lucide-react';
 
@@ -304,11 +303,20 @@ const Slaves: React.FC = () => {
           return (
             <div key={name} className={`flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition-all shrink-0 min-w-[70px] ${isTurn ? 'bg-amber-500/20 border-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.3)]' : 'bg-slate-900 border-slate-700 opacity-80'}`}>
               <div className="relative">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-sm overflow-hidden ${isFinished ? 'bg-amber-500/20 border border-amber-500/30' : 'bg-slate-800 border border-slate-700'}`}>
-                  {isFinished ? '🏆' : (roomData.players[name]?.avatar ? (
-                    <img src={getAvatarUrl(roomData.players[name].avatar)} alt={name} className="w-full h-full object-cover rounded-full" />
-                  ) : '👤')}
-                </div>
+                {isFinished ? (
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm shadow-sm bg-amber-500/20 border border-amber-500/30">
+                    🏆
+                  </div>
+                ) : (
+                  <PlayerAvatar
+                    seed={roomData.players[name]?.avatar}
+                    gradient={roomData.players[name]?.avatarColor}
+                    name={name}
+                    size="xs"
+                    ring={isTurn ? 'gold' : 'lavender'}
+                    className="w-8 h-8"
+                  />
+                )}
                 {isTurn && <div className="absolute -top-1 -right-1 w-3 h-3 bg-neon-green rounded-full border border-slate-900 animate-pulse shadow-[0_0_8px_rgba(0,255,0,0.8)]" />}
               </div>
               <span className={`text-[10px] font-bold truncate max-w-[60px] ${isTurn ? 'text-amber-400' : 'text-slate-300'}`}>{name}</span>

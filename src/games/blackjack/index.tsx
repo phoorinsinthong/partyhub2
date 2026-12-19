@@ -129,23 +129,28 @@ const Blackjack: React.FC = () => {
     actionRef.current = false;
   };
 
-  const handleStand = async () => {
-    if (currentTurn !== userNickname) return;
-    if (actionRef.current) return;
+  const standPlayer = async (targetName: string, notice?: string) => {
+    if (!targetName || actionRef.current) return;
     actionRef.current = true;
-
-    const nextTurn = getNextTurn(currentTurn);
-    const updates: Record<string, any> = {
-      [`players/${userNickname}/status`]: 'stand',
-      currentTurn: nextTurn,
-    };
-
-    if (!nextTurn) {
-      updates.phase = 'dealerTurn';
+    try {
+      const nextTurn = getNextTurn(targetName);
+      const updates: Record<string, any> = {
+        [`players/${targetName}/status`]: 'stand',
+        currentTurn: nextTurn,
+      };
+      if (!nextTurn) {
+        updates.phase = 'dealerTurn';
+      }
+      if (notice) setErrorMsg(notice);
+      await safeUpdate(updates);
+    } finally {
+      actionRef.current = false;
     }
+  };
 
-    await safeUpdate(updates);
-    actionRef.current = false;
+  const handleStand = async () => {
+    if (currentTurn !== userNickname || !userNickname) return;
+    await standPlayer(userNickname);
   };
 
   // Host Disconnect Watchdog: auto-stand if active player leaves or stays offline > 15s (ADR-0001).
@@ -153,18 +158,9 @@ const Blackjack: React.FC = () => {
     enabled: isHost && phase === 'playing',
     subject: currentTurn,
     players: roomData?.players,
-    onTrigger: async () => {
+    onTrigger: () => {
       if (!currentTurn) return;
-      const nextTurn = getNextTurn(currentTurn);
-      const updates: Record<string, any> = {
-        [`players/${currentTurn}/status`]: 'stand',
-        currentTurn: nextTurn,
-      };
-      if (!nextTurn) {
-        updates.phase = 'dealerTurn';
-      }
-      setErrorMsg(`${currentTurn} หลุดการเชื่อมต่อ — สั่งอยู่ (Stand) อัตโนมัติ`);
-      await safeUpdate(updates);
+      void standPlayer(currentTurn, `${currentTurn} หลุดการเชื่อมต่อ — สั่งอยู่ (Stand) อัตโนมัติ`);
     },
   });
 

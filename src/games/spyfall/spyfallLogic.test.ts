@@ -74,5 +74,28 @@ describe('Spyfall Logic', () => {
       const result = checkVoteResult(players, 3);
       expect(result).toEqual({ winner: null, forcedSpy: true });
     });
+
+    it('should resolve civilians win with allowPartialVotes when an offline civilian did not vote', () => {
+      const players: Record<string, Player> = {
+        'Alice': { isSpy: true, votedFor: 'Bob' } as Player,
+        'Bob': { isSpy: false, votedFor: 'Alice' } as Player,
+        'Charlie': { isSpy: false, votedFor: 'Alice' } as Player,
+        'Dave': { isSpy: false, votedFor: null } as Player,
+      };
+
+      const result = checkVoteResult(players, 3, { allowPartialVotes: true });
+      expect(result).toEqual({ winner: 'Civilians', forcedSpy: false });
+    });
+
+    it('should still convict an offline spy who did not vote when allowPartialVotes is true', () => {
+      const players: Record<string, Player> = {
+        'Alice': { isSpy: true, votedFor: null } as Player,
+        'Bob': { isSpy: false, votedFor: 'Alice' } as Player,
+        'Charlie': { isSpy: false, votedFor: 'Alice' } as Player,
+      };
+
+      const result = checkVoteResult(players, 2, { allowPartialVotes: true });
+      expect(result).toEqual({ winner: 'Civilians', forcedSpy: false });
+    });
   });
 });

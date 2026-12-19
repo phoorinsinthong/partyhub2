@@ -5,12 +5,8 @@ import { recordPersonalGame } from '@/store/gameOutcome';
 import { useGameLeave, useGameUpdate, useHaptics } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
-import { NeonCard } from '@/components/ui';
-import { GiantButton } from '@/components/ui';
-import { EpicPopup } from '@/components/ui';
-import { LeaveConfirmModal } from '@/components/ui';
+import { NeonCard, GiantButton, EpicPopup, LeaveConfirmModal, PlayerAvatar } from '@/components/ui';
 import { DrinkingCard } from './DrinkingCard';
-import { getAvatarUrl } from '@/utils/avatars';
 import { RuleEditorModal } from './RuleEditorModal';
 
 const DEFAULT_RULES: Record<string, string> = {
@@ -223,11 +219,14 @@ const DrinkingGame: React.FC = () => {
         <NeonCard color={isMyTurn ? 'amber' : 'slate'} glow={isMyTurn} className="w-full max-w-sm text-center py-6">
           <p className="text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">Current Turn</p>
           <div className="flex-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-slate-800 flex-center overflow-hidden border-2 border-slate-600 shadow-inner">
-              {roomData.players[currentTurnPlayer]?.avatar ? (
-                <img src={getAvatarUrl(roomData.players[currentTurnPlayer].avatar)} alt={currentTurnPlayer} className="w-full h-full object-cover rounded-full" />
-              ) : '👤'}
-            </div>
+            <PlayerAvatar
+              seed={roomData.players[currentTurnPlayer]?.avatar}
+              gradient={roomData.players[currentTurnPlayer]?.avatarColor}
+              name={currentTurnPlayer}
+              size="md"
+              ring={isMyTurn ? 'gold' : 'lavender'}
+              className="w-12 h-12"
+            />
             <span
               className={`font-display text-2xl font-black ${
                 isMyTurn ? 'text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.8)]' : 'text-white'

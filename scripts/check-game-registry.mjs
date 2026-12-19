@@ -49,20 +49,20 @@ function extractObject(content, name) {
 const catalog = read('utils/gameCatalog.ts');
 const registry = read('utils/gameRegistry.tsx');
 
-const selectorIds = [...new Set([...catalog.matchAll(/id:\s*'([^']+)'/g)].map(m => m[1]))];
+const catalogIds = [...new Set([...catalog.matchAll(/id:\s*'([^']+)'/g)].map(m => m[1]))];
 const registryKeys = [...new Set(objectKeys(extractObject(registry, 'GAME_COMPONENTS') || ''))];
 
 const problems = [];
 const s = (a) => new Set(a);
 
 // Every catalog game must be registered in gameRegistry.
-for (const id of selectorIds) {
+for (const id of catalogIds) {
   if (!s(registryKeys).has(id)) problems.push(`Game "${id}" is in gameCatalog but NOT registered in gameRegistry (won't load).`);
 }
 
 // Every registered game should be in the catalog (no orphaned registry entries).
 for (const id of registryKeys) {
-  if (!s(selectorIds).has(id)) problems.push(`Game "${id}" is registered in gameRegistry but NOT in gameCatalog (orphaned).`);
+  if (!s(catalogIds).has(id)) problems.push(`Game "${id}" is registered in gameRegistry but NOT in gameCatalog (orphaned).`);
 }
 
 if (problems.length > 0) {
@@ -72,5 +72,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `[check-game-registry] OK — ${selectorIds.length} selectable games all registered & named (gameCatalog=gameRegistry).`
+  `[check-game-registry] OK — ${catalogIds.length} selectable games all registered & named (gameCatalog=gameRegistry).`
 );

@@ -1,10 +1,43 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { roomStore } from '@/store';
 
+const ERROR_AUTO_CLEAR_MS = 3500;
+
 export const useGameUpdate = (roomId: string | null) => {
   const { t } = useTranslation();
-  const [errorMsg, setErrorMsg] = useState('');
+  const [errorMsg, setErrorMsgState] = useState('');
+  const clearTimerRef = useRef<number | null>(null);
+
+  const clearError = useCallback(() => {
+    if (clearTimerRef.current !== null) {
+      window.clearTimeout(clearTimerRef.current);
+      clearTimerRef.current = null;
+    }
+    setErrorMsgState('');
+  }, []);
+
+  const setErrorMsg = useCallback((msg: string) => {
+    if (clearTimerRef.current !== null) {
+      window.clearTimeout(clearTimerRef.current);
+      clearTimerRef.current = null;
+    }
+    setErrorMsgState(msg);
+    if (msg) {
+      clearTimerRef.current = window.setTimeout(() => {
+        clearTimerRef.current = null;
+        setErrorMsgState('');
+      }, ERROR_AUTO_CLEAR_MS);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (clearTimerRef.current !== null) {
+        window.clearTimeout(clearTimerRef.current);
+      }
+    };
+  }, []);
 
   // Temporary compatibility bridge over RoomStore while games migrate.
   // Resolves true when the write reached the database, false when skipped or
@@ -34,12 +67,9 @@ export const useGameUpdate = (roomId: string | null) => {
     } catch (error) {
       console.error('Game update failed', error);
       setErrorMsg(t('common.error') || 'เกิดข้อผิดพลาด ลองอีกครั้ง');
-      setTimeout(() => setErrorMsg(''), 3000);
       return false;
     }
-  }, [roomId, t]);
-
-  const clearError = useCallback(() => setErrorMsg(''), []);
+  }, [roomId, t, setErrorMsg]);
 
   return { safeUpdate, errorMsg, setErrorMsg, clearError };
 };

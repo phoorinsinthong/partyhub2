@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   generateRandomSeed,
-  getAvatarUrl,
   AVATAR_GRADIENTS,
   FAIRYTALE_PRESETS,
   getRandomGradient,
@@ -11,6 +10,7 @@ import {
 } from '@/utils/avatars';
 import { Shuffle, Check, Sparkles, Palette, Crown } from 'lucide-react';
 import { useHaptics } from '@/hooks';
+import PlayerAvatar from './PlayerAvatar';
 
 interface AvatarPickerProps {
   onSelect: (seed: string, gradient: string) => void;
@@ -46,8 +46,6 @@ const AvatarPicker: React.FC<AvatarPickerProps> = ({
     applySelection(generateRandomSeed(), getRandomGradient());
   };
 
-  const avatarUrl = getAvatarUrl(selectedSeed);
-
   return (
     <div className="flex flex-col gap-4">
       {/* Live Fairytale Portrait Preview */}
@@ -58,13 +56,13 @@ const AvatarPicker: React.FC<AvatarPickerProps> = ({
             initial={{ scale: 0.9, opacity: 0.7 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 360, damping: 20 }}
-            className="w-24 h-24 rounded-full shadow-gold border-[3px] border-kingdom-gold/80 flex items-center justify-center overflow-hidden p-1"
-            style={{ background: selectedGradient }}
           >
-            <img
-              src={avatarUrl}
-              alt="ภาพโปรไฟล์ตัวละครแฟนตาซี"
-              className="w-full h-full object-cover rounded-full"
+            <PlayerAvatar
+              seed={selectedSeed}
+              gradient={selectedGradient}
+              size="xl"
+              ring="gold"
+              className="border-[3px]"
             />
           </motion.div>
           <div className="absolute -bottom-1.5 -right-1.5 bg-kingdom-deep text-kingdom-gold text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-kingdom-gold/70 shadow-gold inline-flex items-center gap-1">
@@ -139,17 +137,14 @@ const AvatarPicker: React.FC<AvatarPickerProps> = ({
                         : 'bg-kingdom-deep/50 border-kingdom-lavender/15 hover:border-kingdom-gold/45'
                     }`}
                   >
-                    <div
-                      className="w-12 h-12 rounded-full overflow-hidden border border-kingdom-cream/30 p-0.5"
-                      style={{ background: preset.gradient }}
-                    >
-                      <img
-                        src={getAvatarUrl(preset.seed)}
-                        alt={preset.label}
-                        className="w-full h-full object-cover rounded-full"
-                        loading="lazy"
-                      />
-                    </div>
+                    <PlayerAvatar
+                      seed={preset.seed}
+                      gradient={preset.gradient}
+                      name={preset.label}
+                      size="md"
+                      ring="none"
+                      className="w-12 h-12 border border-kingdom-cream/30"
+                    />
                     <span className="text-[10px] font-bold text-kingdom-cream truncate w-full text-center">
                       {preset.label}
                     </span>

@@ -9,7 +9,7 @@ Real-time multiplayer party game web app (Thai UI, frontend-only React + Vite + 
 - **Presence, host takeover & cleanup**: `src/hooks/usePresence.ts` (`usePresence`, `usePlayerCleanup`).
 - **Firebase security rules contract**: `firebase-rules.json` — **must stay in sync with every client write** (`hostDisconnectedAt`, `joinedAt`, `createdAt`, `players/$name/uid`). Changing a client write shape without updating `firebase-rules.json` (and deploying via `firebase deploy --only database`) causes silent `PERMISSION_DENIED` failures in production.
 - **Room entry & pages**: `src/pages/home/index.tsx`, `src/pages/lobby/index.tsx`, `src/pages/GameRoom.tsx`.
-- **Game registry**: `src/utils/gameRegistry.tsx` and `src/utils/gameData.ts` (verified against Lobby selector by `npm run check:games`).
+- **Game catalog & registry**: `src/utils/gameCatalog.ts` and `src/utils/gameRegistry.tsx` (verified in sync by `npm run check:games`).
 - **Firebase init & auth**: `src/firebase.ts` (`authReady` promise; anonymous auth required by rules).
 
 ## Gotchas & Conventions

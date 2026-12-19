@@ -103,11 +103,16 @@ export const generateInitialState = (
   };
 };
 
-export const checkVoteResult = (players: Record<string, Player>, playerCount: number): { winner: 'Civilians' | null, forcedSpy: boolean } | null => {
+export const checkVoteResult = (
+  players: Record<string, Player>,
+  playerCount: number,
+  options?: { allowPartialVotes?: boolean }
+): { winner: 'Civilians' | null, forcedSpy: boolean } | null => {
   const gamePlayerList = Object.keys(players);
-  const allVoted = gamePlayerList.every(p => players[p]?.votedFor);
-  
-  if (!allVoted) return null;
+  if (!options?.allowPartialVotes) {
+    const allVoted = gamePlayerList.every(p => players[p]?.votedFor);
+    if (!allVoted) return null;
+  }
 
   const voteCounts: Record<string, number> = {};
   gamePlayerList.forEach(p => {
