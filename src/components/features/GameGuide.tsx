@@ -181,7 +181,6 @@ const guides = {
 
 const GameGuide = ({ gameId }) => {
   const [open, setOpen] = useState(false);
-  // Werewolf's physical (GM-led) mode shares the classic mode's rulebook.
   const guide = guides[gameId];
 
   if (!guide) return null;

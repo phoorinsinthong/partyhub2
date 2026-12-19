@@ -6,6 +6,7 @@ import { GiantButton } from '@/components/ui';
 interface WaitingPhaseProps {
   isHost: boolean;
   canStart: boolean;
+  minPlayersWarning: string;
   showConfirm: boolean;
   confirmLeave: () => void;
   cancelLeave: () => void;
@@ -16,6 +17,7 @@ interface WaitingPhaseProps {
 export const WaitingPhase: React.FC<WaitingPhaseProps> = ({
   isHost,
   canStart,
+  minPlayersWarning,
   showConfirm,
   confirmLeave,
   cancelLeave,
@@ -47,7 +49,7 @@ export const WaitingPhase: React.FC<WaitingPhaseProps> = ({
           </GiantButton>
           {!canStart && (
             <p className="text-amber-400/90 text-xs font-bold text-center">
-              ต้องการผู้เล่นอย่างน้อย 2 คน (ไม่รวม Host กรรมการ)
+              {minPlayersWarning}
             </p>
           )}
         </div>

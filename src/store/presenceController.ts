@@ -1,11 +1,10 @@
 import type { RoomAdapter, OnDisconnectHandle } from './types';
+import { GM_GAMES } from './roomStore';
 
 export const GRACE_PERIOD_MS = 600000;
 export const GRACE_PERIOD_PLAYING_MS = 900000;
 export const HOST_TAKEOVER_RECHECK_MS = 20000;
 export const VISIBILITY_OFFLINE_DELAY_MS = 5000;
-
-const GM_GAMES = ['werewolf', 'twentyquestions'];
 
 export interface VisibilitySource {
   subscribe(onStateChange: (hidden: boolean) => void): () => void;

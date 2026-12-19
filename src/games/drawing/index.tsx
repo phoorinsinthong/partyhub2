@@ -336,10 +336,12 @@ const Drawing: React.FC = () => {
     canvas.addEventListener('touchstart', onStart, opts);
     canvas.addEventListener('touchmove', onMove, opts);
     canvas.addEventListener('touchend', onEnd, opts);
+    canvas.addEventListener('touchcancel', onEnd, opts);
     return () => {
       canvas.removeEventListener('touchstart', onStart, opts);
       canvas.removeEventListener('touchmove', onMove, opts);
       canvas.removeEventListener('touchend', onEnd, opts);
+      canvas.removeEventListener('touchcancel', onEnd, opts);
     };
   }, [isDrawer, phase]);
 

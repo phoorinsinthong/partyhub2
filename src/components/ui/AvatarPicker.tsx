@@ -68,7 +68,7 @@ const AvatarPicker: React.FC<AvatarPickerProps> = ({
             />
           </motion.div>
           <div className="absolute -bottom-1.5 -right-1.5 bg-kingdom-deep text-kingdom-gold text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-kingdom-gold/70 shadow-gold inline-flex items-center gap-1">
-            <Crown size={10} strokeWidth={2.5} /> ROYAL
+            <Crown size={10} strokeWidth={2.5} /> ราชวงศ์
           </div>
         </div>
         <button

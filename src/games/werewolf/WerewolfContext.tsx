@@ -9,7 +9,6 @@ import { ROLES } from './werewolfData';
 interface WerewolfContextType {
   wwData: any;
   phase: string;
-  gameMode: 'physical' | 'digital';
   dayCount: number;
   myPlayerData: any;
   myRole: string;
@@ -53,7 +52,6 @@ export const WerewolfProvider: React.FC<{ children: ReactNode }> = ({ children }
   const gameData = roomData?.gameData || {};
   const wwData = gameData.wwData || {};
   const phase = wwData.phase || 'waiting';
-  const gameMode: 'physical' | 'digital' = 'digital';
   const dayCount = wwData.dayCount || 0;
 
   const [vfx, setVfx] = useState({ show: false, type: '', text: '' });
@@ -94,7 +92,7 @@ export const WerewolfProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, [t, roomId, updateRoom, setErrorMsg]);
 
   const value = {
-    wwData, phase, gameMode, dayCount, myPlayerData, myRole, myIsAlive, isGM, roleInfo,
+    wwData, phase, dayCount, myPlayerData, myRole, myIsAlive, isGM, roleInfo,
     vfx, setVfx, selectedTarget, setSelectedTarget, selectedTargets, setSelectedTargets,
     showRoleReveal, setShowRoleReveal, showDeckSetup, setShowDeckSetup,
     errorMsg, setErrorMsg, activeScriptIndex, setActiveScriptIndex,

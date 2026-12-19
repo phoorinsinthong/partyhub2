@@ -1,12 +1,11 @@
 import React from 'react';
 import { WerewolfProvider, useWerewolf } from './WerewolfContext';
 import { WerewolfSetupPhase } from './WerewolfSetupPhase';
-import { WerewolfPhysicalMode } from './WerewolfPhysicalMode';
 import { WerewolfDigitalMode } from './WerewolfDigitalMode';
 import { WerewolfResultPhase } from './WerewolfResultPhase';
 
 const WerewolfContent: React.FC = () => {
-  const { phase, gameMode, wwData } = useWerewolf();
+  const { phase, wwData } = useWerewolf();
 
   // If waiting or no players, we are in setup phase
   if (phase === 'waiting' || !wwData.players) {
@@ -18,11 +17,6 @@ const WerewolfContent: React.FC = () => {
     return <WerewolfResultPhase />;
   }
 
-  // Active game phase delegates based on game mode
-  if (gameMode === 'physical') {
-    return <WerewolfPhysicalMode />;
-  }
-  
   return <WerewolfDigitalMode />;
 };
 

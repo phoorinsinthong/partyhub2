@@ -11,6 +11,7 @@ import { PlayingPhase } from './PlayingPhase';
 import { FinishedPhase } from './FinishedPhase';
 
 const MAX_LIVES = 3;
+const MIN_PLAYERS_WARNING = 'ต้องการผู้เล่นอย่างน้อย 2 คน (ไม่รวม Host กรรมการ)';
 
 function randomBombTime() {
   return Math.floor(Math.random() * 16) + 10; // 10–25
@@ -151,11 +152,12 @@ const WordBomb: React.FC = () => {
     });
   };
 
+  const nonHostPlayers = players.filter(p => p !== roomData?.host);
+
   const handleStartGame = async () => {
     if (!isHost) return;
-    const nonHostPlayers = players.filter(p => p !== roomData.host);
     if (nonHostPlayers.length < 2) {
-      setErrorMsg('ต้องการผู้เล่นอย่างน้อย 2 คน (ไม่รวม Host กรรมการ)');
+      setErrorMsg(MIN_PLAYERS_WARNING);
       return;
     }
     await runAdvance(async () => {
@@ -224,7 +226,8 @@ const WordBomb: React.FC = () => {
       {phase === 'waiting' && (
         <WaitingPhase
           isHost={isHost}
-          canStart={players.filter(p => p !== roomData.host).length >= 2}
+          canStart={nonHostPlayers.length >= 2}
+          minPlayersWarning={MIN_PLAYERS_WARNING}
           showConfirm={showConfirm}
           confirmLeave={confirmLeave}
           cancelLeave={cancelLeave}

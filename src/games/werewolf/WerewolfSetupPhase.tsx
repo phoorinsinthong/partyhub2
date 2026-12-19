@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Skull, Users, XCircle } from 'lucide-react';
+import { Skull, Users } from 'lucide-react';
 import { useGame } from '@/contexts/GameContext';
 import { useWerewolf } from './WerewolfContext';
 import { NeonCard } from '@/components/ui';
@@ -10,7 +10,7 @@ import { ROLE_CATEGORIES, ROLES } from './werewolfData';
 export const WerewolfSetupPhase: React.FC = () => {
   const { t } = useTranslation();
   const { roomData, userNickname } = useGame();
-  const { wwData, gameMode, isGM, guestName, setGuestName, showDeckSetup, setShowDeckSetup, safeUpdate, updateRoom, errorMsg, setErrorMsg } = useWerewolf();
+  const { wwData, isGM, showDeckSetup, setShowDeckSetup, safeUpdate, updateRoom, errorMsg } = useWerewolf();
   const roomId = useGame().roomId;
 
   const playerNames = Object.keys(roomData?.players || {});
@@ -21,38 +21,12 @@ export const WerewolfSetupPhase: React.FC = () => {
   const deckCounts = wwData.deckCounts || {};
   const totalDeck = Object.values(deckCounts).reduce((a: any, b: any) => a + b, 0) as number;
 
-  const addGuest = async () => {
-    const name = guestName.trim();
-    if (!name) return;
-    // A guest sharing a name with a joined player (or another guest) would
-    // collapse into one seat while still consuming a deck card — leaving the
-    // deal short a wolf. Reject duplicates up front.
-    const taken = [...connectedPlayers, ...guestNames].some(
-      n => n.trim().toLowerCase() === name.toLowerCase()
-    );
-    if (taken) {
-      setErrorMsg(`ชื่อ "${name}" ถูกใช้แล้ว กรุณาใช้ชื่ออื่น`);
-      setTimeout(() => setErrorMsg(''), 3000);
-      return;
-    }
-    const guests = { ...(wwData.guests || {}) };
-    guests[name] = { role: 'villager', isAlive: true, isGuest: true };
-    await safeUpdate(`rooms/${roomId}/gameData/wwData/guests`, guests);
-    setGuestName('');
-  };
-
-  const removeGuest = async (name: string) => {
-    const guests = { ...(wwData.guests || {}) };
-    delete guests[name];
-    await safeUpdate(`rooms/${roomId}/gameData/wwData/guests`, guests);
-  };
-
   const updateDeckCount = async (role: string, delta: number) => {
     if (!isGM) return;
     const counts = { ...(wwData.deckCounts || {}) };
     const current = counts[role] || 0;
     if (current + delta < 0) return;
-    if (delta > 0 && totalDeck >= allGamePlayers.length && gameMode === 'digital') return;
+    if (delta > 0 && totalDeck >= allGamePlayers.length) return;
     
     counts[role] = current + delta;
     await safeUpdate(`rooms/${roomId}/gameData/wwData/deckCounts`, counts);
@@ -61,9 +35,7 @@ export const WerewolfSetupPhase: React.FC = () => {
   const startGame = async () => {
     if (!isGM) return;
     
-    // Digital mode is limited to 4-10, physical mode has no limit
-    if (gameMode === 'digital' && (allGamePlayers.length < 4 || allGamePlayers.length > 10)) return;
-    if (gameMode === 'physical' && allGamePlayers.length < 1) return;
+    if (allGamePlayers.length < 4 || allGamePlayers.length > 10) return;
 
     const deck: string[] = [];
     for (const [role, count] of Object.entries(deckCounts)) {
@@ -146,9 +118,7 @@ export const WerewolfSetupPhase: React.FC = () => {
         </div>
         <h2 className="font-display font-black text-3xl uppercase tracking-widest text-amber-500 mb-2">WEREWOLF</h2>
         <p className="text-[12px] font-bold text-slate-300 leading-relaxed">
-          {gameMode === 'digital' 
-            ? 'หมาป่ากำลังแฝงตัวอยู่ในหมู่ชาวบ้าน! ทุกอย่างรันบนแอป 100%' 
-            : 'โหมด GM Dashboard: แอปจะช่วย Host คุมเกมแบบใช้ไพ่จริง'}
+          หมาป่ากำลังแฝงตัวอยู่ในหมู่ชาวบ้าน! ทุกอย่างรันบนแอป 100%
         </p>
         {isGM && (
           <div className="mt-4 inline-block px-4 py-1.5 bg-amber-500/20 border border-amber-500/50 rounded-full">
@@ -156,33 +126,6 @@ export const WerewolfSetupPhase: React.FC = () => {
           </div>
         )}
       </NeonCard>
-
-      {isGM && gameMode === 'physical' && (
-        <NeonCard color="slate" className="p-4 space-y-3">
-          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2"><Users size={14}/> เพิ่มผู้เล่น (Guest)</h4>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="ชื่อผู้เล่น..."
-              className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold focus:border-neon-blue outline-none text-sm"
-              value={guestName}
-              onChange={(e) => setGuestName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && addGuest()}
-            />
-            <button className="px-4 py-2 bg-neon-blue text-slate-900 font-black rounded-xl" onClick={addGuest}>เพิ่ม</button>
-          </div>
-          {guestNames.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-2">
-              {guestNames.map(name => (
-                <span key={name} className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-800 border border-slate-700 flex items-center gap-1 text-slate-300">
-                  {name}
-                  <button onClick={() => removeGuest(name)} className="text-red-400 hover:text-red-300"><XCircle size={12}/></button>
-                </span>
-              ))}
-            </div>
-          )}
-        </NeonCard>
-      )}
 
       <NeonCard color="slate" className="p-4">
         <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-2"><Users size={14}/> รายชื่อผู้เล่น ({allGamePlayers.length} คน)</h4>
@@ -269,14 +212,14 @@ export const WerewolfSetupPhase: React.FC = () => {
           color="pink"
           onClick={startGame}
           disabled={
-            (gameMode === 'digital' && (allGamePlayers.length < 4 || allGamePlayers.length > 10)) ||
-            (gameMode === 'physical' && allGamePlayers.length < 1) ||
+            allGamePlayers.length < 4 ||
+            allGamePlayers.length > 10 ||
             (totalDeck > 0 && totalDeck !== allGamePlayers.length)
           }
         >
-          {gameMode === 'digital' && allGamePlayers.length < 4
+          {allGamePlayers.length < 4
             ? `รอผู้เล่น (ขาด ${4 - allGamePlayers.length} คน)`
-            : (gameMode === 'digital' && allGamePlayers.length > 10)
+            : allGamePlayers.length > 10
               ? `ผู้เล่นเกิน (สูงสุด 10)`
               : totalDeck > 0 && totalDeck !== allGamePlayers.length
                 ? `จัดไพ่ไม่พอดี (${totalDeck}/${allGamePlayers.length})`

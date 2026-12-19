@@ -21,14 +21,14 @@ export const AVATAR_GRADIENTS = [
 ];
 
 export const FAIRYTALE_PRESETS: FairytalePreset[] = [
-  { id: 'aurora', label: 'เจ้าหญิงดารา', seed: 'PrincessAuroraStar', gradient: AVATAR_GRADIENTS[1] },
+  { id: 'seraphina', label: 'เจ้าหญิงดารา', seed: 'StarlightSeraphina', gradient: AVATAR_GRADIENTS[1] },
   { id: 'arthur', label: 'เจ้าชายอัศวิน', seed: 'PrinceArthurGold', gradient: AVATAR_GRADIENTS[2] },
   { id: 'luna', label: 'แม่มดจันทรา', seed: 'LunaEnchantress', gradient: AVATAR_GRADIENTS[0] },
   { id: 'flora', label: 'ภูตบุปผา', seed: 'FairyFloraBloom', gradient: AVATAR_GRADIENTS[5] },
   { id: 'elric', label: 'นักเวทแห่งแสง', seed: 'WizardElricLight', gradient: AVATAR_GRADIENTS[3] },
   { id: 'celeste', label: 'นางฟ้าหิมะ', seed: 'SnowCelesteCrystal', gradient: AVATAR_GRADIENTS[4] },
   { id: 'leo', label: 'อัศวินทอง', seed: 'KnightLeoCrown', gradient: AVATAR_GRADIENTS[2] },
-  { id: 'belle', label: 'นักอ่านมนตรา', seed: 'StoryBelleGold', gradient: AVATAR_GRADIENTS[1] },
+  { id: 'aurelia', label: 'นักอ่านมนตรา', seed: 'GoldenAurelia', gradient: AVATAR_GRADIENTS[1] },
 ];
 
 export const generateRandomSeed = (): string => {
