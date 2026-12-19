@@ -316,7 +316,7 @@ const Lobby: React.FC = () => {
           <span className="text-[12px] font-extrabold text-kingdom-cream uppercase tracking-wider">Players: {playersList.length}</span>
         </div>
         <div className="flex items-center gap-2.5 flex-wrap justify-center">
-          <Scoreboard roomId={roomId || ''} isHost={isHost} />
+          <Scoreboard roomId={roomId || ''} isHost={isHost} players={roomData?.players} />
           <PersonalStats />
           <ConnectionIndicator />
         </div>

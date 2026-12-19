@@ -8,7 +8,9 @@ import type {
   JoinSeatResult,
 } from './types';
 
-export const GM_GAMES = ['werewolf', 'twentyquestions'];
+import { GM_GAMES } from '@/utils/gameCatalog';
+
+export { GM_GAMES };
 
 function generateRoomCode(): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';

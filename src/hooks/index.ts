@@ -1,5 +1,6 @@
 export { useActionGuard } from './useActionGuard';
 export { useConnectionQuality } from './useConnectionQuality';
+export { useDisconnectWatchdog, DISCONNECT_WATCHDOG_GRACE_MS } from './useDisconnectWatchdog';
 export { useGameLeave } from './useGameLeave';
 export { useGameTimer, TIMER_PRESETS } from './useGameTimer';
 export { useGameUpdate } from './useGameUpdate';

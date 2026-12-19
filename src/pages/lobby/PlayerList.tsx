@@ -1,7 +1,8 @@
 import React from 'react';
 import { Users, X, Crown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { getAvatarUrl, AVATAR_GRADIENTS } from '@/utils/avatars';
+import { AVATAR_GRADIENTS } from '@/utils/avatars';
+import { PlayerAvatar } from '@/components/ui';
 
 interface Player {
   key: string;
@@ -61,12 +62,13 @@ const PlayerList: React.FC<PlayerListProps> = ({
                 p.isHost ? 'bg-slate-800/80 border border-neon-pink shadow-neon-pink' : 'bg-slate-900/50 border border-slate-700/50'
               }`}
             >
-              <div 
-                className="w-14 h-14 rounded-full flex-center shadow-soft border-2 border-kingdom-gold/40 overflow-hidden p-0.5"
-                style={{ background: p.avatarColor || stableGradient(p.key) }}
-              >
-                <img src={getAvatarUrl(p.avatar)} alt={p.name} className="w-full h-full object-cover rounded-full" />
-              </div>
+              <PlayerAvatar
+                seed={p.avatar}
+                gradient={p.avatarColor || stableGradient(p.key)}
+                name={p.name}
+                size="md"
+                className="w-14 h-14"
+              />
               
               <div className="text-center w-full px-1">
                 <p className="font-bold text-[12px] text-white truncate w-full">{p.name}</p>
@@ -82,8 +84,8 @@ const PlayerList: React.FC<PlayerListProps> = ({
                 </div>
               )}
               {p.key === userNickname && (
-                <div className="absolute -bottom-2 bg-kingdom-gold text-kingdom-deep text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wider z-10 shadow-soft">
-                  YOU
+                <div className="absolute -bottom-2 bg-kingdom-gold text-kingdom-deep text-[10px] font-extrabold px-2 py-0.5 rounded-md z-10 shadow-soft">
+                  คุณ
                 </div>
               )}
 

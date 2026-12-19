@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGame } from '@/contexts/GameContext';
-import { useGameUpdate, useGameTimer, useGameLeave, useTurnNotification, useActionGuard, usePersonalOutcome } from '@/hooks';
+import { useGameUpdate, useGameTimer, useGameLeave, useTurnNotification, useActionGuard, usePersonalOutcome, useDisconnectWatchdog } from '@/hooks';
 import { roomStore } from '@/store';
 import { completeGameRound } from '@/store/gameOutcome';
 import { getRandomCards } from './tabooData';
@@ -142,6 +142,20 @@ const Taboo = () => {
     const t = setTimeout(handleNextRound, 3500);
     return () => clearTimeout(t);
   }, [phase, isHost, handleNextRound]);
+
+  const choosingDescriber =
+    roomData?.gameData?.describerOrder?.[roomData?.gameData?.currentDescriberIndex ?? 0] ?? null;
+  useDisconnectWatchdog({
+    enabled: isHost && phase === 'choosing',
+    subject: choosingDescriber,
+    players: roomData?.players,
+    onTrigger: () => {
+      if (choosingDescriber) {
+        setErrorMsg(`ข้ามตา ${choosingDescriber} (หลุดการเชื่อมต่อ)`);
+      }
+      handleNextRound();
+    },
+  });
 
   if (!roomData) return null;
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { useGameLeave, useGameUpdate } from '@/hooks';
+import { useGameLeave, useGameUpdate, useDisconnectWatchdog } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
 import { useTranslation } from 'react-i18next';
@@ -147,6 +147,26 @@ const Blackjack: React.FC = () => {
     await safeUpdate(updates);
     actionRef.current = false;
   };
+
+  // Host Disconnect Watchdog: auto-stand if active player leaves or stays offline > 15s (ADR-0001).
+  useDisconnectWatchdog({
+    enabled: isHost && phase === 'playing',
+    subject: currentTurn,
+    players: roomData?.players,
+    onTrigger: async () => {
+      if (!currentTurn) return;
+      const nextTurn = getNextTurn(currentTurn);
+      const updates: Record<string, any> = {
+        [`players/${currentTurn}/status`]: 'stand',
+        currentTurn: nextTurn,
+      };
+      if (!nextTurn) {
+        updates.phase = 'dealerTurn';
+      }
+      setErrorMsg(`${currentTurn} หลุดการเชื่อมต่อ — สั่งอยู่ (Stand) อัตโนมัติ`);
+      await safeUpdate(updates);
+    },
+  });
 
   // Dealer Auto Play
   useEffect(() => {

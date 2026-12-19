@@ -4,6 +4,7 @@ export { default as NeonCard } from './NeonCard';
 export { default as LeaveConfirmModal } from './LeaveConfirmModal';
 export { default as EpicPopup } from './EpicPopup';
 export { default as AvatarPicker } from './AvatarPicker';
+export { default as PlayerAvatar } from './PlayerAvatar';
 export { default as HoldToRevealCard } from './HoldToRevealCard';
 export { default as OtpInput } from './OtpInput';
 export { default as PlayingCard } from './PlayingCard';

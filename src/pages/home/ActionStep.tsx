@@ -2,7 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, UserPlus, ArrowLeft, AlertTriangle, ShieldAlert, Crown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { getAvatarUrl } from '@/utils/avatars';
+import { PlayerAvatar } from '@/components/ui';
 import { useHaptics } from '@/hooks';
 
 interface ActionStepProps {
@@ -40,16 +40,12 @@ const ActionStep: React.FC<ActionStepProps> = ({
     >
       <div className="flex items-center gap-4 mb-4 justify-center">
         <div className="relative">
-          <div
-            className="w-16 h-16 rounded-2xl shadow-gold border-2 border-kingdom-gold/60 flex items-center justify-center overflow-hidden"
-            style={{ background: avatarGradient }}
-          >
-            <img
-              src={getAvatarUrl(avatarSeed)}
-              alt={`อวตารของ ${nickname}`}
-              className="w-full h-full object-cover"
-            />
-          </div>
+          <PlayerAvatar
+            seed={avatarSeed}
+            gradient={avatarGradient}
+            name={nickname}
+            size="lg"
+          />
           <button
             type="button"
             aria-label="แก้ไขชื่อและอวตาร"

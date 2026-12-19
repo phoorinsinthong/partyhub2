@@ -46,42 +46,31 @@ function extractObject(content, name) {
   return content.slice(open + 1, close);
 }
 
-const selector = read('pages/lobby/GameSelector.tsx');
+const catalog = read('utils/gameCatalog.ts');
 const registry = read('utils/gameRegistry.tsx');
-const gameData = read('utils/gameData.ts');
 
-const selectorIds = [...new Set([...selector.matchAll(/id:\s*'([^']+)'/g)].map(m => m[1]))];
+const selectorIds = [...new Set([...catalog.matchAll(/id:\s*'([^']+)'/g)].map(m => m[1]))];
 const registryKeys = [...new Set(objectKeys(extractObject(registry, 'GAME_COMPONENTS') || ''))];
-const nameKeys = [...new Set(objectKeys(extractObject(gameData, 'GAME_NAMES') || ''))];
-const iconKeys = [...new Set(objectKeys(extractObject(gameData, 'GAME_ICONS') || ''))];
 
 const problems = [];
 const s = (a) => new Set(a);
 
-// Every selectable game must be registered + have a name + have an icon.
+// Every catalog game must be registered in gameRegistry.
 for (const id of selectorIds) {
-  if (!s(registryKeys).has(id)) problems.push(`Game "${id}" is in the Lobby list but NOT registered in gameRegistry (won't load).`);
-  if (!s(nameKeys).has(id)) problems.push(`Game "${id}" is in the Lobby list but missing from GAME_NAMES.`);
-  if (!s(iconKeys).has(id)) problems.push(`Game "${id}" is in the Lobby list but missing from GAME_ICONS.`);
+  if (!s(registryKeys).has(id)) problems.push(`Game "${id}" is in gameCatalog but NOT registered in gameRegistry (won't load).`);
 }
 
-// Every registered game should be selectable (no orphaned registry entries).
+// Every registered game should be in the catalog (no orphaned registry entries).
 for (const id of registryKeys) {
-  if (!s(selectorIds).has(id)) problems.push(`Game "${id}" is registered but NOT in the Lobby list (orphaned).`);
+  if (!s(selectorIds).has(id)) problems.push(`Game "${id}" is registered in gameRegistry but NOT in gameCatalog (orphaned).`);
 }
-
-// Registry, names, and icons key sets must match each other.
-if (JSON.stringify([...s(registryKeys)].sort()) !== JSON.stringify([...s(nameKeys)].sort()))
-  problems.push('GAME_COMPONENTS keys do not match GAME_NAMES keys.');
-if (JSON.stringify([...s(registryKeys)].sort()) !== JSON.stringify([...s(iconKeys)].sort()))
-  problems.push('GAME_COMPONENTS keys do not match GAME_ICONS keys.');
 
 if (problems.length > 0) {
   console.error(`[check-game-registry] ${problems.length} problem(s) found:\n`);
   for (const p of problems) console.error(`  - ${p}`);
-  console.error('\nKeep GameSelector, gameRegistry, and gameData ids in sync.');
+  console.error('\nKeep gameCatalog.ts and gameRegistry.tsx ids in sync.');
   process.exit(1);
 }
 console.log(
-  `[check-game-registry] OK — ${selectorIds.length} selectable games all registered & named (selector=registry=GAME_NAMES=GAME_ICONS).`
+  `[check-game-registry] OK — ${selectorIds.length} selectable games all registered & named (gameCatalog=gameRegistry).`
 );

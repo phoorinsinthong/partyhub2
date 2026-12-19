@@ -4,7 +4,7 @@ import { PlayingPhase } from './PlayingPhase';
 import { VotingPhase } from './VotingPhase';
 import { FinishedPhase } from './FinishedPhase';
 import { generateInitialState, checkVoteResult } from './spyfallLogic';
-import { useGameTimer, useGameLeave, useGameUpdate, useHaptics, useActionGuard, usePersonalOutcome } from '@/hooks';
+import { useGameTimer, useGameLeave, useGameUpdate, useHaptics, useActionGuard, usePersonalOutcome, DISCONNECT_WATCHDOG_GRACE_MS } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
 import { completeGameRound } from '@/store/gameOutcome';
@@ -127,45 +127,63 @@ const Spyfall: React.FC = () => {
     }
   }, [gameData.players, gameData.status, isHostActually, gamePlayerCount, gamePlayerList, roomId, safeUpdate]);
 
-  // ─── Evaluate vote result once every player has voted ───────────────────────
-  // (host-only; prevents the game from being stuck on the voting screen)
+  // ─── Evaluate vote result once every online player has voted ────────────────
+  // (host-only; uses 15s Disconnect Watchdog for offline Seats per ADR-0001)
   useEffect(() => {
     if (!isHostActually || gameData.status !== 'voting') return;
     if (gamePlayerCount === 0 || voteResultRef.current) return;
 
     const gamePlayers = gameData.players || {};
-    const votedCount = gamePlayerList.filter(p => gamePlayers[p]?.votedFor).length;
-    if (votedCount < gamePlayerCount) return;
+    const roomPlayers = roomData?.players || {};
+    const activeUnvoted = gamePlayerList.filter(
+      (p) => !gamePlayers[p]?.votedFor && roomPlayers[p] && roomPlayers[p].online !== false
+    );
+    if (activeUnvoted.length > 0) return;
 
-    // Everyone voted — evaluate exactly once.
-    voteResultRef.current = true;
+    const votedCount = gamePlayerList.filter((p) => gamePlayers[p]?.votedFor).length;
+    if (votedCount === 0) return;
 
-    const result = checkVoteResult(gamePlayers, gamePlayerCount);
-    if (!result) { voteResultRef.current = false; return; }
+    const offlineUnvoted = gamePlayerList.filter(
+      (p) => !gamePlayers[p]?.votedFor && roomPlayers[p] && roomPlayers[p].online === false
+    );
 
-    if (result.forcedSpy) {
-      // Citizens failed to catch the spy — the spy gets one bounded guess at
-      // the place. timerEnd arms the watchdog below so a gone/AFK spy can't
-      // hold the room on this screen forever.
-      const spyName = gamePlayerList.find(p => gamePlayers[p]?.isSpy);
-      if (spyName) {
-        safeUpdate(`rooms/${roomId}/gameData`, {
-          spyForced: true,
-          spyRevealing: spyName,
-          timerEnd: Date.now() + SPY_GUESS_WINDOW_MS,
-        });
+    const evaluateVotes = () => {
+      if (voteResultRef.current) return;
+      voteResultRef.current = true;
+
+      const result = checkVoteResult(gamePlayers, votedCount);
+      if (!result) {
+        voteResultRef.current = false;
+        return;
       }
+
+      if (result.forcedSpy) {
+        const spyName = gamePlayerList.find((p) => gamePlayers[p]?.isSpy);
+        if (spyName) {
+          safeUpdate(`rooms/${roomId}/gameData`, {
+            spyForced: true,
+            spyRevealing: spyName,
+            timerEnd: Date.now() + SPY_GUESS_WINDOW_MS,
+          });
+        }
+        return;
+      }
+
+      (async () => {
+        const civilians = gamePlayerList.filter((p) => !gamePlayers[p]?.isSpy);
+        const ok = await finishCiviliansWin(civilians);
+        if (!ok) voteResultRef.current = false;
+      })();
+    };
+
+    if (offlineUnvoted.length === 0) {
+      evaluateVotes();
       return;
     }
 
-    // Citizens caught the spy — end the game. Every civilian shares the win
-    // (previously only the first non-spy in key order was credited).
-    (async () => {
-      const civilians = gamePlayerList.filter(p => !gamePlayers[p]?.isSpy);
-      const ok = await finishCiviliansWin(civilians);
-      if (!ok) voteResultRef.current = false;
-    })();
-  }, [gameData.players, gameData.status, isHostActually, gamePlayerCount, gamePlayerList, roomId, roomData?.host, safeUpdate, finishCiviliansWin]);
+    const timer = window.setTimeout(evaluateVotes, DISCONNECT_WATCHDOG_GRACE_MS);
+    return () => window.clearTimeout(timer);
+  }, [gameData.players, gameData.status, roomData?.players, isHostActually, gamePlayerCount, gamePlayerList, roomId, roomData?.host, safeUpdate, finishCiviliansWin]);
 
   // Watchdog for the post-vote spy guess. handleGuess is the only way out of
   // the forced-guess state and it lives on the spy's client alone — a spy who

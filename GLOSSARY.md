@@ -8,6 +8,8 @@
 - **Invite Link**: A Room-scoped URL (`#/?join=<CODE>`) or QR code shared from the Lobby that pre-fills the Room code on Home so a Player can claim a Seat in one tap without typing the code.
 - **Session**: A Player's persisted reference to their most recent Room and Seat on a device, valid for a bounded TTL and verified against their device identity before rejoining.
 - **Game**: One selectable party activity played inside a Room.
+- **Game Catalog**: The single authoritative registry of playable Games, defining each Game's identity, category, minimum Player count, and whether it is moderator-led.
+- **Disconnect Watchdog**: A Host-enforced safeguard that automatically advances a stalled turn or voting Phase after a grace window when the responsible Player goes offline or leaves the Room.
 - **Phase**: The lifecycle stage of a Room or Game (`waiting`, `playing`, `finished`, or game-specific sub-phases).
 - **Score**: Per-Room win counts earned by Players across Games in that Room.
 - **Personal Stats**: Long-lived win and play counts stored per device across Rooms.
