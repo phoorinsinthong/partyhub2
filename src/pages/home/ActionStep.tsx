@@ -47,8 +47,7 @@ const ActionStep: React.FC<ActionStepProps> = ({
             <img
               src={getAvatarUrl(avatarSeed)}
               alt={`อวตารของ ${nickname}`}
-              className="w-[120%] h-[120%] object-cover mt-[20%]"
-              style={{ imageRendering: 'pixelated' }}
+              className="w-full h-full object-cover"
             />
           </div>
           <button

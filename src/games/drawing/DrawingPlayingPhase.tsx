@@ -66,7 +66,7 @@ const DrawingPlayingPhase: React.FC<Props> = ({
   return (
     <div className="fixed inset-0 z-40 bg-slate-950 flex flex-col" style={{ height: '100dvh' }}>
       {renderErrorToast()}
-      <div className="flex items-center justify-between px-3 h-12 bg-slate-900 border-b border-slate-800 shrink-0" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+      <div className="flex items-center justify-between px-3 min-h-[52px] py-2 bg-slate-900 border-b border-slate-800 shrink-0" style={{ paddingTop: 'max(8px, env(safe-area-inset-top, 0px))' }}>
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-1 rounded-lg">
             {round + 1}/{totalRounds}
@@ -110,10 +110,6 @@ const DrawingPlayingPhase: React.FC<Props> = ({
           onMouseMove={handleDrawMove}
           onMouseUp={handleDrawEnd}
           onMouseLeave={handleDrawEnd}
-          onTouchStart={handleDrawStart}
-          onTouchMove={handleDrawMove}
-          onTouchEnd={handleDrawEnd}
-          onTouchCancel={handleDrawEnd}
         />
         {Object.keys(guesses).length > 0 && (
           <div className="absolute bottom-2 left-2 right-2 flex flex-wrap gap-1 pointer-events-none max-h-[40px] overflow-hidden justify-end">
@@ -139,7 +135,7 @@ const DrawingPlayingPhase: React.FC<Props> = ({
                 <button
                   key={c}
                   onClick={() => setColor(c)}
-                  className={`w-8 h-8 rounded-full shrink-0 transition-all ${
+                  className={`w-10 h-10 rounded-full shrink-0 transition-all ${
                     color === c ? 'border-[3px] border-emerald-400 scale-110 shadow-[0_0_10px_rgba(52,211,153,0.5)]' : 'border-2 border-slate-800 opacity-80 hover:opacity-100'
                   }`}
                   style={{ backgroundColor: c }}
@@ -151,7 +147,7 @@ const DrawingPlayingPhase: React.FC<Props> = ({
                 <button
                   key={s}
                   onClick={() => setBrushSize(s)}
-                  className={`w-8 h-8 rounded-xl flex-center transition-colors ${brushSize === s ? 'bg-slate-700 border border-slate-600 shadow-inner' : 'hover:bg-slate-700/50'}`}
+                  className={`w-10 h-10 rounded-xl flex-center transition-colors ${brushSize === s ? 'bg-slate-700 border border-slate-600 shadow-inner' : 'hover:bg-slate-700/50'}`}
                 >
                   <div className="rounded-full bg-slate-300" style={{ width: s + 2, height: s + 2 }} />
                 </button>

@@ -62,10 +62,10 @@ const PlayerList: React.FC<PlayerListProps> = ({
               }`}
             >
               <div 
-                className="w-14 h-14 rounded-2xl flex-center shadow-md border-2 border-white/20 overflow-hidden"
+                className="w-14 h-14 rounded-full flex-center shadow-soft border-2 border-kingdom-gold/40 overflow-hidden p-0.5"
                 style={{ background: p.avatarColor || stableGradient(p.key) }}
               >
-                <img src={getAvatarUrl(p.avatar)} alt={p.name} className="w-[120%] h-[120%] object-cover mt-[20%]" style={{ imageRendering: 'pixelated' }} />
+                <img src={getAvatarUrl(p.avatar)} alt={p.name} className="w-full h-full object-cover rounded-full" />
               </div>
               
               <div className="text-center w-full px-1">

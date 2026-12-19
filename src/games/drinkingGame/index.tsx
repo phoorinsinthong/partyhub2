@@ -225,7 +225,7 @@ const DrinkingGame: React.FC = () => {
           <div className="flex-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-slate-800 flex-center overflow-hidden border-2 border-slate-600 shadow-inner">
               {roomData.players[currentTurnPlayer]?.avatar ? (
-                <img src={getAvatarUrl(roomData.players[currentTurnPlayer].avatar)} alt={currentTurnPlayer} className="w-[120%] h-[120%] object-cover mt-[20%]" style={{ imageRendering: 'pixelated' }} />
+                <img src={getAvatarUrl(roomData.players[currentTurnPlayer].avatar)} alt={currentTurnPlayer} className="w-full h-full object-cover rounded-full" />
               ) : '👤'}
             </div>
             <span

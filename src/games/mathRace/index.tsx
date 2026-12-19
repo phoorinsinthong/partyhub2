@@ -222,11 +222,6 @@ const MathRace = () => {
     return () => clearTimeout(tId);
   }, [isHost, phase, answeredCount, players, roomData, roomId, safeUpdate]);
 
-  useEffect(() => {
-    advancingRef.current = false;
-    answerSubmittingRef.current = false;
-  }, [currentQuestion, phase]);
-
   if (!roomData) return null;
 
   if (phase === 'waiting') {

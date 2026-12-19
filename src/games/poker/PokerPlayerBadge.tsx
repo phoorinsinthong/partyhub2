@@ -8,6 +8,7 @@ interface Props {
 }
 
 export const PokerPlayerBadge: React.FC<Props> = ({ name, data, isTurn, avatar }) => {
+  if (!data) return null;
   return (
     <div
       className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl border transition-all shrink-0 min-w-[90px] ${

@@ -257,7 +257,7 @@ const Poker: React.FC = () => {
         newPlayersData[userNickname!].currentRoundBet += actualRaise;
         newPlayersData[userNickname!].totalBet += actualRaise;
         updates.pot = pot + actualRaise;
-        updates.currentBet = newPlayersData[userNickname!].currentRoundBet;
+        updates.currentBet = Math.max(currentBet, newPlayersData[userNickname!].currentRoundBet);
 
         // When raising, everyone else needs to act again
         Object.keys(newPlayersData).forEach((n) => {
@@ -332,12 +332,12 @@ const Poker: React.FC = () => {
           </div>
           <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest">{phase}</span>
         </div>
-        <div className="flex-center gap-2 min-h-[120px] w-full">
-          <SwipeableHand cards={communityCards || []} fanAngle={0} cardClassName="scale-90" />
+        <div className="flex items-center justify-center gap-1.5 sm:gap-2 min-h-[104px] sm:min-h-[120px] w-full overflow-x-auto px-1">
+          <SwipeableHand cards={communityCards || []} fanAngle={0} cardClassName="scale-75 sm:scale-90" />
           {Array.from({ length: Math.max(0, 5 - (communityCards?.length || 0)) }).map((_, i) => (
             <div
               key={i}
-              className="w-16 h-24 rounded-lg bg-slate-900/50 border-2 border-slate-700 border-dashed flex-center text-slate-600 scale-90"
+              className="w-12 h-16 sm:w-16 sm:h-24 shrink-0 rounded-lg bg-slate-900/50 border-2 border-slate-700 border-dashed flex-center text-slate-600"
             >
               ?
             </div>

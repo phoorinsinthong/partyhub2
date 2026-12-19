@@ -108,6 +108,7 @@ const PokDeng: React.FC = () => {
         if (gameData.roundSettled) return;
         const dealerName = roomData.host;
         const dealer = playersData[dealerName];
+        if (!dealer?.hand) return;
         const dStats = calculatePokDeng(dealer.hand);
 
         const updates: Record<string, any> = { phase: 'result', roundSettled: true };
@@ -223,7 +224,7 @@ const PokDeng: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => drawCard(userNickname!)}
-                disabled={playersData[userNickname!].hand.length >= 3}
+                disabled={(playersData[userNickname!]?.hand?.length ?? 0) >= 3}
                 className="flex-1 py-4 text-[12px] font-black uppercase tracking-widest bg-slate-800 text-slate-300 rounded-xl border border-slate-700 active:scale-95 transition-all disabled:opacity-50 disabled:grayscale"
               >
                 จั่วไพ่

@@ -341,7 +341,7 @@ const Drawing: React.FC = () => {
       canvas.removeEventListener('touchmove', onMove, opts);
       canvas.removeEventListener('touchend', onEnd, opts);
     };
-  }, [isDrawer]);
+  }, [isDrawer, phase]);
 
   useEffect(() => {
     if (!isHost) return;

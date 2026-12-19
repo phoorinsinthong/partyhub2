@@ -5,7 +5,6 @@ export const GAME_COMPONENTS: Record<string, React.LazyExoticComponent<any>> = {
   spyfall: lazy(() => import('../games/spyfall')),
   target: lazy(() => import('../games/targetNumber')),
   werewolf: lazy(() => import('../games/werewolf')),
-  werewolf_physical: lazy(() => import('../games/werewolf')),
   truthordare: lazy(() => import('../games/truthOrDare')),
   quiz: lazy(() => import('../games/quiz')),
   drawing: lazy(() => import('../games/drawing')),

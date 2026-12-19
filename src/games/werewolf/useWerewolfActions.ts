@@ -47,7 +47,7 @@ export const useWerewolfActions = () => {
 
   const updatePlayerRole = async (name: string, newRole: string) => {
     if (!isGM) return;
-    await safeUpdate(`rooms/${roomId}/gameData/wwData/players/${name}/role`, newRole);
+    await safeUpdate(`rooms/${roomId}/gameData/wwData/players/${name}`, { role: newRole });
   };
 
   const clearSeerResults = async () => {

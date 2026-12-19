@@ -10,8 +10,7 @@ export const gameCategories = [
     label: 'บอร์ดเกม & บลัฟ',
     games: [
       { id: 'spyfall', name: 'สปายฟอล', icon: '🕵️‍♂️', minPlayers: 3 },
-      { id: 'werewolf', name: 'หมาป่า (ดิจิทัล)', icon: '🐺', minPlayers: 4 },
-      { id: 'werewolf_physical', name: 'หมาป่า GM (ไพ่จริง)', icon: '🎴', minPlayers: 1 },
+      { id: 'werewolf', name: 'หมาป่า', icon: '🐺', minPlayers: 4 },
       { id: 'twentyquestions', name: 'Insider', icon: '🕵️', minPlayers: 4 },
       { id: 'drawing', name: 'วาดรูปทายคำ', icon: '🎨', minPlayers: 2 },
       { id: 'fakeartist', name: 'ศิลปินปลอม', icon: '🎭', minPlayers: 4 },

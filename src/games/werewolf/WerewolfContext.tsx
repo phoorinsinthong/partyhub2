@@ -53,7 +53,7 @@ export const WerewolfProvider: React.FC<{ children: ReactNode }> = ({ children }
   const gameData = roomData?.gameData || {};
   const wwData = gameData.wwData || {};
   const phase = wwData.phase || 'waiting';
-  const gameMode: 'physical' | 'digital' = roomData?.currentGame === 'werewolf_physical' ? 'physical' : 'digital';
+  const gameMode: 'physical' | 'digital' = 'digital';
   const dayCount = wwData.dayCount || 0;
 
   const [vfx, setVfx] = useState({ show: false, type: '', text: '' });

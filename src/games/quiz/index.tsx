@@ -89,7 +89,7 @@ const Quiz: React.FC = () => {
   };
 
   const handleAnswer = async (choiceIdx: number) => {
-    if (selectedAnswer !== null || phase !== 'playing' || !roomId) return;
+    if (selectedAnswer !== null || answers?.[currentQ]?.[userNickname || ''] || phase !== 'playing' || !roomId) return;
     await runSubmitAnswer(async () => {
       setSelectedAnswer(choiceIdx);
       const isCorrect = choiceIdx === question.answer;

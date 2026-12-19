@@ -165,7 +165,7 @@ const Spyfall: React.FC = () => {
       const ok = await finishCiviliansWin(civilians);
       if (!ok) voteResultRef.current = false;
     })();
-  }, [gameData.players, gameData.status, isHostActually, gamePlayerCount, gamePlayerList, roomId, roomData.host, safeUpdate, finishCiviliansWin]);
+  }, [gameData.players, gameData.status, isHostActually, gamePlayerCount, gamePlayerList, roomId, roomData?.host, safeUpdate, finishCiviliansWin]);
 
   // Watchdog for the post-vote spy guess. handleGuess is the only way out of
   // the forced-guess state and it lives on the spy's client alone — a spy who

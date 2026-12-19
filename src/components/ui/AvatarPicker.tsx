@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  generateRandomSeed, getAvatarUrl, AVATAR_GRADIENTS, getRandomGradient,
-  saveAvatar, loadAvatar 
+import {
+  generateRandomSeed,
+  getAvatarUrl,
+  AVATAR_GRADIENTS,
+  FAIRYTALE_PRESETS,
+  getRandomGradient,
+  saveAvatar,
+  loadAvatar,
 } from '@/utils/avatars';
-import { Shuffle, Check, Edit3 } from 'lucide-react';
+import { Shuffle, Check, Sparkles, Palette, Crown } from 'lucide-react';
 import { useHaptics } from '@/hooks';
 
 interface AvatarPickerProps {
@@ -13,157 +18,180 @@ interface AvatarPickerProps {
   currentGradient?: string;
 }
 
-const AvatarPicker: React.FC<AvatarPickerProps> = ({ 
-  onSelect, 
-  currentSeed, 
-  currentGradient 
+const AvatarPicker: React.FC<AvatarPickerProps> = ({
+  onSelect,
+  currentSeed,
+  currentGradient,
 }) => {
   const loaded = loadAvatar();
-  const [tab, setTab] = useState<'avatar' | 'color'>('avatar');
+  const [tab, setTab] = useState<'character' | 'color'>('character');
   const { vibrateLight, vibrateMedium } = useHaptics();
-  
-  const [selectedSeed, setSelectedSeed] = useState(currentSeed || loaded.seed || generateRandomSeed());
-  const [selectedGradient, setSelectedGradient] = useState(currentGradient || loaded.gradient || AVATAR_GRADIENTS[0]);
 
-  const handleConfirm = () => {
-    vibrateMedium();
-    saveAvatar(selectedSeed, selectedGradient);
-    onSelect(selectedSeed, selectedGradient);
+  const [selectedSeed, setSelectedSeed] = useState(
+    currentSeed || loaded.seed || FAIRYTALE_PRESETS[0].seed
+  );
+  const [selectedGradient, setSelectedGradient] = useState(
+    currentGradient || loaded.gradient || AVATAR_GRADIENTS[0]
+  );
+
+  const applySelection = (seed: string, gradient: string) => {
+    setSelectedSeed(seed);
+    setSelectedGradient(gradient);
+    saveAvatar(seed, gradient);
+    onSelect(seed, gradient);
   };
 
   const handleRandom = () => {
-    vibrateLight();
-    setSelectedSeed(generateRandomSeed());
-    setSelectedGradient(getRandomGradient());
+    vibrateMedium();
+    applySelection(generateRandomSeed(), getRandomGradient());
   };
 
   const avatarUrl = getAvatarUrl(selectedSeed);
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Live Preview Box */}
-      <div className="flex flex-col items-center justify-center py-2">
+      {/* Live Fairytale Portrait Preview */}
+      <div className="flex flex-col items-center justify-center py-1">
         <div className="relative">
           <motion.div
             key={selectedSeed + selectedGradient}
-            initial={{ scale: 0.8, rotate: -5 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 15 }}
-            className="w-24 h-24 rounded-[28px] shadow-neon-blue border-[3px] border-white/80 transition-all flex items-center justify-center overflow-hidden"
+            initial={{ scale: 0.9, opacity: 0.7 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 20 }}
+            className="w-24 h-24 rounded-full shadow-gold border-[3px] border-kingdom-gold/80 flex items-center justify-center overflow-hidden p-1"
             style={{ background: selectedGradient }}
           >
-            {avatarUrl ? (
-              <img src={avatarUrl} alt="Avatar" className="w-[120%] h-[120%] object-cover mt-[20%]" style={{ imageRendering: 'pixelated' }} />
-            ) : (
-              <div className="text-4xl animate-bounce">👾</div>
-            )}
+            <img
+              src={avatarUrl}
+              alt="ภาพโปรไฟล์ตัวละครแฟนตาซี"
+              className="w-full h-full object-cover rounded-full"
+            />
           </motion.div>
-          <div className="absolute -bottom-2 -right-2 bg-slate-900 text-neon-blue text-[10px] font-bold px-2 py-1 rounded border border-neon-blue shadow-neon-blue">
-            PIXEL
+          <div className="absolute -bottom-1.5 -right-1.5 bg-kingdom-deep text-kingdom-gold text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-kingdom-gold/70 shadow-gold inline-flex items-center gap-1">
+            <Crown size={10} strokeWidth={2.5} /> ROYAL
           </div>
         </div>
-        <p className="text-[12px] font-bold text-slate-400 mt-3 uppercase tracking-wider">พรีวิวโปรไฟล์</p>
-      </div>
-
-      {/* Main Tab Switcher */}
-      <div className="flex bg-slate-800 rounded-2xl p-1 gap-1 border border-slate-700">
         <button
-          className={`flex-1 py-2.5 rounded-xl text-[13px] font-bold transition-all ${
-            tab === 'avatar' ? 'bg-slate-700 text-neon-blue shadow-sm' : 'text-slate-400 hover:text-white'
-          }`}
-          onClick={() => { vibrateLight(); setTab('avatar'); }}
+          type="button"
+          onClick={handleRandom}
+          className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] rounded-full bg-kingdom-midnight/85 border border-kingdom-gold/40 text-kingdom-gold text-[12px] font-bold hover:bg-kingdom-royal/70 active:scale-95 transition-all"
         >
-          👾 ตัวละคร
-        </button>
-        <button
-          className={`flex-1 py-2.5 rounded-xl text-[13px] font-bold transition-all ${
-            tab === 'color' ? 'bg-slate-700 text-neon-pink shadow-sm' : 'text-slate-400 hover:text-white'
-          }`}
-          onClick={() => { vibrateLight(); setTab('color'); }}
-        >
-          🎨 พื้นหลัง
+          <Shuffle size={13} strokeWidth={2.2} /> สุ่มตัวละครใหม่
         </button>
       </div>
 
-      <div className="min-h-[140px]">
+      {/* Tab Switcher */}
+      <div className="flex bg-kingdom-deep/80 rounded-2xl p-1 gap-1 border border-kingdom-lavender/20">
+        <button
+          type="button"
+          className={`flex-1 py-2.5 min-h-[42px] rounded-xl text-[13px] font-bold transition-all inline-flex items-center justify-center gap-1.5 ${
+            tab === 'character'
+              ? 'bg-kingdom-royal text-kingdom-gold border border-kingdom-gold/40 shadow-soft'
+              : 'text-kingdom-lavender hover:text-kingdom-cream'
+          }`}
+          onClick={() => {
+            vibrateLight();
+            setTab('character');
+          }}
+        >
+          <Sparkles size={15} strokeWidth={2} /> ตัวละครแฟนตาซี
+        </button>
+        <button
+          type="button"
+          className={`flex-1 py-2.5 min-h-[42px] rounded-xl text-[13px] font-bold transition-all inline-flex items-center justify-center gap-1.5 ${
+            tab === 'color'
+              ? 'bg-kingdom-royal text-kingdom-pink border border-kingdom-pink/40 shadow-soft'
+              : 'text-kingdom-lavender hover:text-kingdom-cream'
+          }`}
+          onClick={() => {
+            vibrateLight();
+            setTab('color');
+          }}
+        >
+          <Palette size={15} strokeWidth={2} /> พื้นหลังอาณาจักร
+        </button>
+      </div>
+
+      <div className="min-h-[156px]">
         <AnimatePresence mode="wait">
-          {/* Tab 1: Avatar Generator */}
-          {tab === 'avatar' && (
+          {tab === 'character' && (
             <motion.div
-              key="avatar"
-              initial={{ opacity: 0, x: -10 }}
+              key="character"
+              initial={{ opacity: 0, x: -8 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 10 }}
-              className="space-y-3"
+              exit={{ opacity: 0, x: 8 }}
+              transition={{ duration: 0.18 }}
+              className="grid grid-cols-4 gap-2.5"
             >
-              <div className="text-center">
-                <span className="text-[12px] font-bold text-slate-400 block mb-2">โค้ดพันธุกรรมตัวละคร (Seed)</span>
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <input
-                      type="text"
-                      className="input-field text-lg uppercase h-[50px] min-h-[50px] py-0"
-                      value={selectedSeed}
-                      onChange={(e) => setSelectedSeed(e.target.value.toUpperCase())}
-                      maxLength={10}
-                    />
-                    <Edit3 size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500" />
-                  </div>
+              {FAIRYTALE_PRESETS.map((preset) => {
+                const isSelected = selectedSeed === preset.seed;
+                return (
                   <button
-                    className="w-[50px] h-[50px] bg-slate-800 rounded-2xl flex-center border-2 border-slate-700 text-neon-blue active:bg-slate-700 transition-colors"
-                    onClick={handleRandom}
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      vibrateLight();
+                      applySelection(preset.seed, preset.gradient);
+                    }}
+                    className={`flex flex-col items-center gap-1 p-1.5 rounded-2xl border transition-all active:scale-95 ${
+                      isSelected
+                        ? 'bg-kingdom-royal/70 border-kingdom-gold shadow-gold'
+                        : 'bg-kingdom-deep/50 border-kingdom-lavender/15 hover:border-kingdom-gold/45'
+                    }`}
                   >
-                    <Shuffle size={18} />
+                    <div
+                      className="w-12 h-12 rounded-full overflow-hidden border border-kingdom-cream/30 p-0.5"
+                      style={{ background: preset.gradient }}
+                    >
+                      <img
+                        src={getAvatarUrl(preset.seed)}
+                        alt={preset.label}
+                        className="w-full h-full object-cover rounded-full"
+                        loading="lazy"
+                      />
+                    </div>
+                    <span className="text-[10px] font-bold text-kingdom-cream truncate w-full text-center">
+                      {preset.label}
+                    </span>
                   </button>
-                </div>
-                <p className="text-[11px] text-slate-500 mt-2">พิมพ์อะไรก็ได้เพื่อสุ่มหน้าตาใหม่!</p>
-              </div>
+                );
+              })}
             </motion.div>
           )}
 
-          {/* Tab 2: Solid Colors & Gradients */}
           {tab === 'color' && (
             <motion.div
               key="color"
-              initial={{ opacity: 0, x: 10 }}
+              initial={{ opacity: 0, x: 8 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -10 }}
-              className="space-y-3"
+              exit={{ opacity: 0, x: -8 }}
+              transition={{ duration: 0.18 }}
+              className="grid grid-cols-3 gap-3 pt-2"
             >
-              <div>
-                <span className="text-[12px] font-bold text-slate-400 block mb-2">การ์เดียนต์นีออน</span>
-                <div className="grid grid-cols-3 gap-3">
-                  {AVATAR_GRADIENTS.map((grad, idx) => (
-                    <button
-                      key={idx}
-                      className={`w-full h-12 rounded-xl transition-all active:scale-90 flex-center shadow-md ${
-                        selectedGradient === grad
-                          ? 'ring-[3px] ring-white ring-offset-2 ring-offset-slate-900 scale-105'
-                          : 'opacity-70 hover:opacity-100'
-                      }`}
-                      style={{ background: grad }}
-                      onClick={() => { vibrateLight(); setSelectedGradient(grad); }}
-                    >
-                      {selectedGradient === grad && (
-                        <Check size={18} color="white" strokeWidth={3} />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {AVATAR_GRADIENTS.map((grad, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  aria-label={`เลือกพื้นหลังแบบที่ ${idx + 1}`}
+                  className={`w-full h-12 rounded-2xl transition-all active:scale-95 flex-center shadow-soft border ${
+                    selectedGradient === grad
+                      ? 'border-kingdom-gold ring-2 ring-kingdom-gold/60 scale-[1.03]'
+                      : 'border-kingdom-lavender/20 opacity-80 hover:opacity-100'
+                  }`}
+                  style={{ background: grad }}
+                  onClick={() => {
+                    vibrateLight();
+                    applySelection(selectedSeed, grad);
+                  }}
+                >
+                  {selectedGradient === grad && (
+                    <Check size={18} className="text-kingdom-cream drop-shadow" strokeWidth={3} />
+                  )}
+                </button>
+              ))}
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
-
-      {/* Action Buttons */}
-      <div className="flex gap-3 pt-3 border-t border-slate-800 mt-2">
-        <button
-          className="w-full bg-neon-blue text-white font-bold rounded-xl py-3 text-[15px] flex justify-center items-center gap-2"
-          onClick={handleConfirm}
-        >
-          <Check size={18} /> ยืนยันตัวละคร
-        </button>
       </div>
     </div>
   );

@@ -8,7 +8,7 @@ import type {
   JoinSeatResult,
 } from './types';
 
-const GM_GAMES = ['werewolf', 'werewolf_physical', 'twentyquestions'];
+const GM_GAMES = ['werewolf', 'twentyquestions'];
 
 function generateRoomCode(): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -107,7 +107,7 @@ export function createRoomStore(adapter: RoomAdapter): RoomStore {
         if (roomInfo.status !== 'waiting') {
           return { ok: false, reason: 'already_playing' };
         }
-        const maxLimit = roomInfo.currentGame === 'werewolf_physical' ? 100 : 50;
+        const maxLimit = 50;
         if (!roomInfo.players?.[nickname] && Object.keys(roomInfo.players || {}).length >= maxLimit) {
           return { ok: false, reason: 'room_full', maxLimit };
         }

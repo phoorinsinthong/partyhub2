@@ -167,9 +167,14 @@ const Slaves: React.FC = () => {
     if (nextTurn) {
         updates.currentTurn = nextTurn;
     } else {
-        // Everyone passed, table clears, previous player starts new turn
+        // Everyone passed, table clears; lead goes to active player if they
+        // still have cards, otherwise to the first remaining player with cards.
         updates.table = { cards: [] };
-        updates.currentTurn = userNickname;
+        const fallbackLeader =
+          newHand.length > 0
+            ? userNickname
+            : playerNames.find((n) => n !== userNickname && (playersData[n]?.hand?.length || 0) > 0) || null;
+        updates.currentTurn = fallbackLeader;
         playerNames.forEach(name => {
             updates[`players/${name}/isPass`] = false;
         });
@@ -181,7 +186,7 @@ const Slaves: React.FC = () => {
       const newRanks = [...ranks, userNickname];
       updates.ranks = newRanks;
 
-      const survivors = playerNames.filter(name => (playersData[name].hand?.length > 0 && name !== userNickname));
+      const survivors = playerNames.filter(name => ((playersData[name]?.hand?.length || 0) > 0 && name !== userNickname));
       if (survivors.length <= 1) {
         if (survivors.length === 1) newRanks.push(survivors[0]);
         updates.phase = 'result';
@@ -293,6 +298,7 @@ const Slaves: React.FC = () => {
       <div className="flex gap-2 overflow-x-auto pb-4 no-scrollbar px-2">
         {playerNames.map(name => {
           const data = playersData[name];
+          if (!data) return null;
           const isTurn = currentTurn === name;
           const isFinished = !data.hand || data.hand.length === 0;
           return (
@@ -300,7 +306,7 @@ const Slaves: React.FC = () => {
               <div className="relative">
                 <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-sm overflow-hidden ${isFinished ? 'bg-amber-500/20 border border-amber-500/30' : 'bg-slate-800 border border-slate-700'}`}>
                   {isFinished ? '🏆' : (roomData.players[name]?.avatar ? (
-                    <img src={getAvatarUrl(roomData.players[name].avatar)} alt={name} className="w-[120%] h-[120%] object-cover mt-[20%]" style={{ imageRendering: 'pixelated' }} />
+                    <img src={getAvatarUrl(roomData.players[name].avatar)} alt={name} className="w-full h-full object-cover rounded-full" />
                   ) : '👤')}
                 </div>
                 {isTurn && <div className="absolute -top-1 -right-1 w-3 h-3 bg-neon-green rounded-full border border-slate-900 animate-pulse shadow-[0_0_8px_rgba(0,255,0,0.8)]" />}
@@ -320,7 +326,7 @@ const Slaves: React.FC = () => {
             <span className="text-[11px] font-bold text-slate-400">{playersData[userNickname]?.hand?.length} {t('common.cards') || 'ใบ'}</span>
         </div>
         
-        <div className="flex flex-wrap gap-2 justify-center mb-8 max-h-[160px] overflow-y-auto pr-2 custom-scrollbar">
+        <div className="flex flex-wrap gap-2 justify-center mb-8 pt-5 max-h-[180px] overflow-y-auto pr-2 custom-scrollbar">
           {(playersData[userNickname]?.hand || []).map((card: any) => {
             const isSelected = selectedCards.some(sc => sc.id === card.id);
             return (

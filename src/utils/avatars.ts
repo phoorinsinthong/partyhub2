@@ -1,41 +1,60 @@
 /**
- * Avatar System for Party Hub (Neon Pixel Edition)
- * Uses DiceBear Pixel Art for premium retro feel.
+ * Fairytale Portrait Avatar System — Magical Kingdom Edition.
+ * Uses illustrated storybook character portraits (DiceBear Adventurer vector style)
+ * paired with royal fairytale presets and enchanted castle gradients.
  */
 
-// Generate a random seed for the pixel art
-export const generateRandomSeed = () => {
-  return Math.random().toString(36).substring(2, 8);
-};
+export interface FairytalePreset {
+  id: string;
+  label: string;
+  seed: string;
+  gradient: string;
+}
 
-// Get the DiceBear SVG URL for a given seed
-export const getAvatarUrl = (seed: string) => {
-  if (!seed) return '';
-  // You can also use other styles like 'bottts' or 'adventurer'
-  return `https://api.dicebear.com/9.x/pixel-art/svg?seed=${encodeURIComponent(seed)}&backgroundColor=transparent`;
-};
-
-// Neon Gradient background presets for avatars
 export const AVATAR_GRADIENTS = [
-  'linear-gradient(135deg, #b829ea 0%, #ff1493 100%)', // Neon Purple -> Pink
-  'linear-gradient(135deg, #00f0ff 0%, #b829ea 100%)', // Neon Blue -> Purple
-  'linear-gradient(135deg, #39ff14 0%, #00f0ff 100%)', // Neon Green -> Blue
-  'linear-gradient(135deg, #ff5e00 0%, #ff1493 100%)', // Neon Orange -> Pink
-  'linear-gradient(135deg, #ccff00 0%, #39ff14 100%)', // Neon Yellow -> Green
-  'linear-gradient(135deg, #ff1493 0%, #00f0ff 100%)', // Cyberpunk Pink/Blue
+  'linear-gradient(135deg, #263B80 0%, #663399 100%)', // Enchanted Royal Blue -> Magical Purple
+  'linear-gradient(135deg, #663399 0%, #F9A8D4 100%)', // Magical Purple -> Fairytale Pink
+  'linear-gradient(135deg, #172554 0%, #F5C451 100%)', // Royal Midnight -> Royal Gold
+  'linear-gradient(135deg, #4C1D95 0%, #C4B5FD 100%)', // Starlight Violet -> Lavender Dream
+  'linear-gradient(135deg, #1E3A8A 0%, #38BDF8 100%)', // Frozen Sapphire -> Sky Crystal
+  'linear-gradient(135deg, #9D174D 0%, #F5C451 100%)', // Rose Royal -> Golden Crown
 ];
 
-export const getRandomGradient = () => {
+export const FAIRYTALE_PRESETS: FairytalePreset[] = [
+  { id: 'aurora', label: 'เจ้าหญิงดารา', seed: 'PrincessAuroraStar', gradient: AVATAR_GRADIENTS[1] },
+  { id: 'arthur', label: 'เจ้าชายอัศวิน', seed: 'PrinceArthurGold', gradient: AVATAR_GRADIENTS[2] },
+  { id: 'luna', label: 'แม่มดจันทรา', seed: 'LunaEnchantress', gradient: AVATAR_GRADIENTS[0] },
+  { id: 'flora', label: 'ภูตบุปผา', seed: 'FairyFloraBloom', gradient: AVATAR_GRADIENTS[5] },
+  { id: 'elric', label: 'นักเวทแห่งแสง', seed: 'WizardElricLight', gradient: AVATAR_GRADIENTS[3] },
+  { id: 'celeste', label: 'นางฟ้าหิมะ', seed: 'SnowCelesteCrystal', gradient: AVATAR_GRADIENTS[4] },
+  { id: 'leo', label: 'อัศวินทอง', seed: 'KnightLeoCrown', gradient: AVATAR_GRADIENTS[2] },
+  { id: 'belle', label: 'นักอ่านมนตรา', seed: 'StoryBelleGold', gradient: AVATAR_GRADIENTS[1] },
+];
+
+export const generateRandomSeed = (): string => {
+  return 'Royal' + Math.random().toString(36).substring(2, 7).toUpperCase();
+};
+
+/**
+ * Illustrated fairytale character portrait (smooth vector art — no pixel art).
+ */
+export const getAvatarUrl = (seed: string): string => {
+  if (!seed) return '';
+  return `https://api.dicebear.com/9.x/adventurer/svg?seed=${encodeURIComponent(seed)}&backgroundColor=transparent&scale=105`;
+};
+
+export const getRandomGradient = (): string => {
   return AVATAR_GRADIENTS[Math.floor(Math.random() * AVATAR_GRADIENTS.length)];
 };
 
-export const saveAvatar = (seed: string, gradient: string) => {
+export const saveAvatar = (seed: string, gradient: string): void => {
   try {
     localStorage.setItem('avatarSeed', seed);
     localStorage.setItem('avatarGradient', gradient);
-    // Backwards compatibility with old system so it doesn't break everything instantly
     localStorage.setItem('avatar', seed);
-  } catch { /* storage blocked — avatar just won't persist */ }
+  } catch {
+    /* storage blocked — avatar just won't persist */
+  }
 };
 
 export const loadAvatar = () => {
@@ -46,8 +65,6 @@ export const loadAvatar = () => {
       gradient: localStorage.getItem('avatarGradient') || '',
     };
   } catch {
-    // Browsers with storage fully blocked throw on any touch — degrade to a
-    // fresh random avatar instead of white-screening during module init.
     return { seed: null, gradient: '' };
   }
 };
