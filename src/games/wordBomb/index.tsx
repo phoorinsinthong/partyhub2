@@ -38,7 +38,7 @@ function getNextTurnIndex(currentIndex: number, turnOrder: string[], eliminated:
 const WordBomb: React.FC = () => {
   const { t } = useTranslation();
   const { roomId, roomData, userNickname, isHost } = useGame();
-  const { safeUpdate, errorMsg } = useGameUpdate(roomId);
+  const { safeUpdate, errorMsg, setErrorMsg } = useGameUpdate(roomId);
   
   const gameData = roomData?.gameData || {};
   const players = Object.keys(roomData?.players || {});
@@ -153,10 +153,14 @@ const WordBomb: React.FC = () => {
 
   const handleStartGame = async () => {
     if (!isHost) return;
+    const nonHostPlayers = players.filter(p => p !== roomData.host);
+    if (nonHostPlayers.length < 2) {
+      setErrorMsg('ต้องการผู้เล่นอย่างน้อย 2 คน (ไม่รวม Host กรรมการ)');
+      return;
+    }
     await runAdvance(async () => {
       feedback('gameStart');
 
-      const nonHostPlayers = players.filter(p => p !== roomData.host);
       const shuffled = shuffle(nonHostPlayers);
       const livesMap: Record<string, number> = {};
       shuffled.forEach(p => { livesMap[p] = MAX_LIVES; });
@@ -220,6 +224,7 @@ const WordBomb: React.FC = () => {
       {phase === 'waiting' && (
         <WaitingPhase
           isHost={isHost}
+          canStart={players.filter(p => p !== roomData.host).length >= 2}
           showConfirm={showConfirm}
           confirmLeave={confirmLeave}
           cancelLeave={cancelLeave}

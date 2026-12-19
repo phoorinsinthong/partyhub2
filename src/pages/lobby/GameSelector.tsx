@@ -22,7 +22,7 @@ export const gameCategories = [
     games: [
       { id: 'drinking', name: 'วงเหล้า', icon: '🍺', minPlayers: 1 },
       { id: 'truthordare', name: 'จริงหรือกล้า', icon: '🎭', minPlayers: 2 },
-      { id: 'wordbomb', name: 'บอมบ์คำ', icon: '💣', minPlayers: 2 },
+      { id: 'wordbomb', name: 'บอมบ์คำ', icon: '💣', minPlayers: 3 },
       { id: 'neverhaveiever', name: 'ไม่เคย...', icon: '🙋', minPlayers: 2 },
       { id: 'wouldyourather', name: 'เลือกข้าง', icon: '⚖️', minPlayers: 2 },
     ],

@@ -224,10 +224,20 @@ export const WerewolfSetupPhase: React.FC = () => {
                         <span className="text-xl bg-slate-900 w-8 h-8 rounded-full flex items-center justify-center shadow-inner">{role.icon}</span>
                         <span className="text-[12px] font-bold truncate" style={{ color: role.color }}>{role.name}</span>
                       </div>
-                      <div className="flex items-center gap-2 bg-slate-900 p-1 rounded-lg border border-slate-700">
-                        <button className="w-6 h-6 rounded bg-slate-800 text-white font-bold text-sm flex items-center justify-center active:scale-95" onClick={() => updateDeckCount(roleKey, -1)}>-</button>
-                        <span className="w-4 text-center font-bold text-[12px] text-white">{count}</span>
-                        <button className="w-6 h-6 rounded bg-slate-800 text-white font-bold text-sm flex items-center justify-center active:scale-95" onClick={() => updateDeckCount(roleKey, 1)}>+</button>
+                      <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-700 shrink-0">
+                        <button
+                          type="button"
+                          aria-label={`ลดจำนวน ${role.name}`}
+                          className="w-10 h-10 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-black text-base flex items-center justify-center active:scale-95 transition-colors"
+                          onClick={() => updateDeckCount(roleKey, -1)}
+                        >-</button>
+                        <span className="w-6 text-center font-black text-sm text-white tabular-nums">{count}</span>
+                        <button
+                          type="button"
+                          aria-label={`เพิ่มจำนวน ${role.name}`}
+                          className="w-10 h-10 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-black text-base flex items-center justify-center active:scale-95 transition-colors"
+                          onClick={() => updateDeckCount(roleKey, 1)}
+                        >+</button>
                       </div>
                     </div>
                   );

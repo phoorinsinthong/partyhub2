@@ -71,7 +71,7 @@ const FakeArtist: React.FC = () => {
   const [skippedPlayer, setSkippedPlayer] = useState<string | null>(null);
   const [showFullCanvas, setShowFullCanvas] = useState(false);
   const [isDrawing, setIsDrawing] = useState(false);
-  const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
+  const [canvasSize, setCanvasSize] = useState({ w: 320, h: 320 });
   const [localPaths, setLocalPaths] = useState<any[]>([]);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -158,11 +158,25 @@ const FakeArtist: React.FC = () => {
       if (!containerRef.current) return;
       const w = containerRef.current.clientWidth;
       const h = Math.min(w, 400);
-      if (w > 0) setCanvasSize({ w, h });
+      if (w > 0) {
+        setCanvasSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      }
     };
     resizeCanvas();
+    const rafId = window.requestAnimationFrame(resizeCanvas);
     window.addEventListener('resize', resizeCanvas);
-    return () => window.removeEventListener('resize', resizeCanvas);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      observer = new ResizeObserver(resizeCanvas);
+      observer.observe(containerRef.current);
+    }
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resizeCanvas);
+      observer?.disconnect();
+    };
   }, [phase]);
 
   useEffect(() => {

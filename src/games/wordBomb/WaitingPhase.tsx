@@ -5,6 +5,7 @@ import { GiantButton } from '@/components/ui';
 
 interface WaitingPhaseProps {
   isHost: boolean;
+  canStart: boolean;
   showConfirm: boolean;
   confirmLeave: () => void;
   cancelLeave: () => void;
@@ -14,6 +15,7 @@ interface WaitingPhaseProps {
 
 export const WaitingPhase: React.FC<WaitingPhaseProps> = ({
   isHost,
+  canStart,
   showConfirm,
   confirmLeave,
   cancelLeave,
@@ -39,9 +41,16 @@ export const WaitingPhase: React.FC<WaitingPhaseProps> = ({
       </div>
 
       {isHost ? (
-        <GiantButton color="amber" onClick={handleStartGame} className="w-full max-w-xs mt-4">
-          {t('wordBomb.startGame') || 'เริ่มเกมเลย!'}
-        </GiantButton>
+        <div className="w-full max-w-xs mt-4 flex flex-col items-center gap-2">
+          <GiantButton color="amber" onClick={handleStartGame} disabled={!canStart} className="w-full">
+            {t('wordBomb.startGame') || 'เริ่มเกมเลย!'}
+          </GiantButton>
+          {!canStart && (
+            <p className="text-amber-400/90 text-xs font-bold text-center">
+              ต้องการผู้เล่นอย่างน้อย 2 คน (ไม่รวม Host กรรมการ)
+            </p>
+          )}
+        </div>
       ) : (
         <div className="flex flex-col items-center gap-4 mt-8">
           <div className="w-8 h-8 border-4 border-slate-800 border-t-amber-500 rounded-full animate-spin shadow-[0_0_15px_rgba(245,158,11,0.5)]" />

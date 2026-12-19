@@ -9,7 +9,7 @@ export const FinishedPhase = ({
   containerRef, canvasRef, canvasSize, setShowFullCanvas
 }) => (
   <div className="flex-1 flex flex-col items-center justify-center p-4 bg-slate-950 text-slate-200 animate-fade-in pb-24">
-    <div className={`text-7xl mb-4 drop-shadow-[0_0_20px_rgba(${voteResult === 'artists_win' ? '16,185,129' : '239,68,68'},0.5)]`}>
+    <div className={`text-7xl mb-4 ${voteResult === 'artists_win' ? 'drop-shadow-[0_0_20px_rgba(16,185,129,0.5)]' : 'drop-shadow-[0_0_20px_rgba(239,68,68,0.5)]'}`}>
        {voteResult === 'artists_win' ? '🎨' : '🎭'}
     </div>
     <h2 className={`font-black text-[28px] uppercase tracking-widest mb-6 drop-shadow-md ${voteResult === 'artists_win' ? 'text-emerald-400' : 'text-red-500'}`}>
