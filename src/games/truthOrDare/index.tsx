@@ -42,10 +42,16 @@ const TruthOrDare: React.FC = () => {
     ? gameData.playerOrder
     : players;
   let currentTarget = '';
+  let resolvedTurnIndex = currentTurnIndex;
   if (playerOrder.length > 0) {
     for (let step = 0; step < playerOrder.length; step++) {
-      const cand = playerOrder[(currentTurnIndex + step) % playerOrder.length];
-      if (roomData?.players?.[cand]) { currentTarget = cand; break; }
+      const idx = (currentTurnIndex + step) % playerOrder.length;
+      const cand = playerOrder[idx];
+      if (roomData?.players?.[cand]) {
+        currentTarget = cand;
+        resolvedTurnIndex = idx;
+        break;
+      }
     }
   }
   const currentCard = gameData.currentCard || null;
@@ -63,7 +69,7 @@ const TruthOrDare: React.FC = () => {
     advancingRef.current = true;
     try {
       await safeUpdate(`rooms/${roomId}/gameData`, {
-        currentTurnIndex: currentTurnIndex + 1,
+        currentTurnIndex: playerOrder.length > 0 ? (resolvedTurnIndex + 1) % playerOrder.length : 0,
         phase: 'waiting',
         currentCard: null,
         cardType: null,
@@ -77,12 +83,18 @@ const TruthOrDare: React.FC = () => {
     if (drawingRef.current) return;
     drawingRef.current = true;
     const pool = type === 'truth' ? TRUTHS : DARES;
-    const card = pool[Math.floor(Math.random() * pool.length)];
+    const usedKey = type === 'truth' ? 'usedTruths' : 'usedDares';
+    const usedList: string[] = Array.isArray(gameData[usedKey]) ? gameData[usedKey] : [];
+    const remaining = pool.filter((q) => !usedList.includes(q));
+    const source = remaining.length > 0 ? remaining : pool;
+    const card = source[Math.floor(Math.random() * source.length)];
+    const nextUsed = remaining.length > 0 ? [...usedList, card] : [card];
     try {
       await safeUpdate(`rooms/${roomId}/gameData`, {
         phase: 'playing',
         currentCard: card,
         cardType: type,
+        [usedKey]: nextUsed,
         // Freeze the turn order on first draw so later joins/leaves can't shift it.
         ...(gameData.playerOrder ? {} : { playerOrder: players }),
       });

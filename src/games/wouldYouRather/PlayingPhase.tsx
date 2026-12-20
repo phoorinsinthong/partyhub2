@@ -52,7 +52,7 @@ export const PlayingPhase: React.FC<Props> = ({
         </span>
         <div className="flex items-center gap-1.5 text-slate-300 font-bold text-xs bg-slate-800/80 px-3 py-1 rounded-full border border-slate-700">
           <Users size={14} className="text-neon-green" />
-          {totalVotes}/{players.length} {t('wouldYouRather.voted') || 'โหวตแล้ว'}
+          {Math.min(totalVotes, players.length)}/{players.length} {t('wouldYouRather.voted') || 'โหวตแล้ว'}
         </div>
       </div>
 

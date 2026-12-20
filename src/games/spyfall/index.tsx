@@ -88,10 +88,12 @@ const Spyfall: React.FC = () => {
   // 0:00 and expiry did nothing. House rule on expiry: civilians failed to
   // identify the spy in time — spy wins.
   const handleTimeExpired = useCallback(async () => {
-    if (!isHostActually || gameData.status !== 'playing') return;
-    await safeUpdate(`rooms/${roomId}/gameData`, { status: 'finished', winner: 'Spy' });
-    await safeUpdate(`rooms/${roomId}`, { status: 'finished' });
-  }, [isHostActually, gameData.status, roomId, safeUpdate]);
+    if (!isHostActually || gameData.status !== 'playing' || !roomId) return;
+    const gamePlayers = gameData.players || {};
+    const spyTeam = gamePlayerList.filter((p) => gamePlayers[p]?.isSpy || gamePlayers[p]?.isAccomplice);
+    await completeGameRound(roomStore, roomId, 'spyfall', { status: 'finished', winner: 'Spy' }, spyTeam);
+    await roomStore.patchRoom(roomId, { status: 'finished' });
+  }, [isHostActually, gameData.status, gameData.players, gamePlayerList, roomId]);
 
   const { timeLeft } = useGameTimer(
     gameData.status === 'playing' ? gameData.timerEnd ?? null : null,
@@ -114,10 +116,11 @@ const Spyfall: React.FC = () => {
     if (!isHostActually || gameData.status !== 'playing') return;
 
     const gamePlayers = gameData.players || {};
-    const wantsCount = gamePlayerList.filter(p => gamePlayers[p]?.wantsToVote).length;
-    const threshold = Math.ceil(gamePlayerCount * 2 / 3);
+    const onlinePlayers = gamePlayerList.filter((p) => roomData?.players?.[p]?.online !== false);
+    const wantsCount = onlinePlayers.filter((p) => gamePlayers[p]?.wantsToVote).length;
+    const threshold = Math.ceil(onlinePlayers.length * 2 / 3);
 
-    if (wantsCount >= threshold && gamePlayerCount > 0) {
+    if (wantsCount >= threshold && onlinePlayers.length > 0) {
       setTimeout(() => {
         safeUpdate(`rooms/${roomId}/gameData`, {
           status: 'voting',
@@ -174,8 +177,21 @@ const Spyfall: React.FC = () => {
         return;
       }
 
+      if (result.winner === 'Spy') {
+        (async () => {
+          const spyTeam = gamePlayerList.filter((p) => gamePlayers[p]?.isSpy || gamePlayers[p]?.isAccomplice);
+          const ok = await completeGameRound(roomStore, roomId || '', 'spyfall', { status: 'finished', winner: 'Spy' }, spyTeam);
+          if (ok && roomId) {
+            await roomStore.patchRoom(roomId, { status: 'finished' });
+          } else {
+            voteResultRef.current = false;
+          }
+        })();
+        return;
+      }
+
       (async () => {
-        const civilians = gamePlayerList.filter((p) => !gamePlayers[p]?.isSpy);
+        const civilians = gamePlayerList.filter((p) => !gamePlayers[p]?.isSpy && !gamePlayers[p]?.isAccomplice);
         const ok = await finishCiviliansWin(civilians);
         if (!ok) voteResultRef.current = false;
       })();
@@ -215,7 +231,7 @@ const Spyfall: React.FC = () => {
       if (seatGone && spyName) {
         setErrorMsg(`สปาย (${spyName}) ออกจากห้องแล้ว — ชาวบ้านชนะ!`);
       }
-      const civilians = gamePlayerList.filter((p) => !gameData.players?.[p]?.isSpy);
+      const civilians = gamePlayerList.filter((p) => !gameData.players?.[p]?.isSpy && !gameData.players?.[p]?.isAccomplice);
       const ok = await finishCiviliansWin(civilians);
       if (!ok) spyStallRef.current = false; // failed write — retry next tick
     };
@@ -285,7 +301,8 @@ const Spyfall: React.FC = () => {
         finalPool,
         placeCategory,
         timerMinutes,
-        enableAccomplice
+        enableAccomplice,
+        targetPlace
       );
 
       await safeUpdate(`rooms/${roomId}`, {
@@ -315,8 +332,8 @@ const Spyfall: React.FC = () => {
       const isCorrect = selectedGuess === gameData.targetPlace;
       const gamePlayers = gameData.players || {};
       const winners = isCorrect
-        ? [nickname]
-        : gamePlayerList.filter(p => !gamePlayers[p]?.isSpy);
+        ? gamePlayerList.filter((p) => gamePlayers[p]?.isSpy || gamePlayers[p]?.isAccomplice)
+        : gamePlayerList.filter((p) => !gamePlayers[p]?.isSpy && !gamePlayers[p]?.isAccomplice);
       const ok = await completeGameRound(
         roomStore,
         roomId,

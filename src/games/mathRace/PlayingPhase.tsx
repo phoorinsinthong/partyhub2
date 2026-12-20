@@ -78,13 +78,13 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
           <p className="text-[10px] font-black text-purple-400 uppercase tracking-widest mb-4">
             {difficulty === 'easy' ? t('mathRace.difficultyEasy') : difficulty === 'medium' ? t('mathRace.difficultyMedium') : t('mathRace.difficultyHard')}
           </p>
-          <p className="font-black text-[56px] text-white leading-tight drop-shadow-lg font-mono tracking-tighter">
+          <p className="font-black text-3xl sm:text-5xl text-white leading-tight drop-shadow-lg font-mono tracking-tight break-words">
             {currentQ.question}
           </p>
         </motion.div>
 
         {!hasAnswered && !alreadyAnswered ? (
-          <div className="mx-2 mt-auto pb-4">
+          <div className="mx-2 mt-auto pb-3 space-y-2.5">
             <div className="flex gap-2 p-2 bg-slate-900 border border-slate-700 rounded-2xl">
               <input
                 ref={inputRef}
@@ -95,17 +95,34 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={t('mathRace.yourAnswer')}
-                className="flex-1 bg-transparent text-center text-[28px] font-black text-white focus:outline-none placeholder-slate-600 h-16 font-mono"
+                className="flex-1 bg-transparent text-center text-[26px] font-black text-white focus:outline-none placeholder-slate-600 h-14 font-mono"
                 disabled={hasAnswered}
               />
               <GiantButton
                 color="purple"
-                className="w-16 h-16 flex-center !p-0 shrink-0"
+                className="w-14 h-14 flex-center !p-0 shrink-0"
                 onClick={handleSubmitAnswer}
                 disabled={!inputValue.trim()}
               >
-                <Send size={24} />
+                <Send size={22} />
               </GiantButton>
+            </div>
+            {/* In-app mobile numeric keypad */}
+            <div className="grid grid-cols-3 gap-1.5 sm:hidden">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '-', '0', '⌫'].map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    if (key === '⌫') setInputValue(inputValue.slice(0, -1));
+                    else if (key === '-') setInputValue(inputValue.startsWith('-') ? inputValue.slice(1) : `-${inputValue}`);
+                    else setInputValue(`${inputValue}${key}`);
+                  }}
+                  className="h-12 rounded-xl bg-slate-900 border border-slate-700 text-white font-black text-lg active:scale-95 active:bg-purple-500/30 transition-all"
+                >
+                  {key}
+                </button>
+              ))}
             </div>
           </div>
         ) : (

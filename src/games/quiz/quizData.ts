@@ -292,8 +292,11 @@ export function getShuffledQuestions(count = 10, excludeIds = []) {
 
   return picked.map((q) => {
     const originalIdx = QUIZ_QUESTIONS.indexOf(q);
-    const indices = [0, 1, 2, 3];
+    // Keep "ถูกทุกข้อ" pinned at choice D (index 3) so shuffling never puts it at A/B/C
+    const hasAllOfAbove = q.choices[3] === 'ถูกทุกข้อ';
+    const indices = hasAllOfAbove ? [0, 1, 2] : [0, 1, 2, 3];
     const shuffledIndices = indices.sort(() => Math.random() - 0.5);
+    if (hasAllOfAbove) shuffledIndices.push(3);
     const newChoices = shuffledIndices.map((i) => q.choices[i]);
     const newAnswer = shuffledIndices.indexOf(q.answer);
     return { ...q, choices: newChoices, answer: newAnswer, _idx: originalIdx };

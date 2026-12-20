@@ -53,7 +53,7 @@ describe('Spyfall Logic', () => {
       expect(result).toBeNull();
     });
 
-    it('should award civilians win if majority votes for spy', () => {
+    it('should force spy last-chance guess when majority votes for spy', () => {
       const players: Record<string, Player> = {
         'Alice': { isSpy: true, votedFor: 'Bob' } as Player,
         'Bob': { isSpy: false, votedFor: 'Alice' } as Player,
@@ -61,10 +61,10 @@ describe('Spyfall Logic', () => {
       };
       
       const result = checkVoteResult(players, 3);
-      expect(result).toEqual({ winner: 'Civilians', forcedSpy: false });
+      expect(result).toEqual({ winner: null, forcedSpy: true });
     });
 
-    it('should force spy to guess if civilians fail to get majority on spy', () => {
+    it('should award Spy win immediately when civilians fail to catch the spy or tie', () => {
       const players: Record<string, Player> = {
         'Alice': { isSpy: true, votedFor: 'Bob' } as Player,
         'Bob': { isSpy: false, votedFor: 'Charlie' } as Player,
@@ -72,10 +72,10 @@ describe('Spyfall Logic', () => {
       };
       
       const result = checkVoteResult(players, 3);
-      expect(result).toEqual({ winner: null, forcedSpy: true });
+      expect(result).toEqual({ winner: 'Spy', forcedSpy: false });
     });
 
-    it('should resolve civilians win with allowPartialVotes when an offline civilian did not vote', () => {
+    it('should force spy guess with allowPartialVotes when an offline civilian did not vote', () => {
       const players: Record<string, Player> = {
         'Alice': { isSpy: true, votedFor: 'Bob' } as Player,
         'Bob': { isSpy: false, votedFor: 'Alice' } as Player,
@@ -84,10 +84,10 @@ describe('Spyfall Logic', () => {
       };
 
       const result = checkVoteResult(players, 3, { allowPartialVotes: true });
-      expect(result).toEqual({ winner: 'Civilians', forcedSpy: false });
+      expect(result).toEqual({ winner: null, forcedSpy: true });
     });
 
-    it('should still convict an offline spy who did not vote when allowPartialVotes is true', () => {
+    it('should still catch an offline spy who did not vote when allowPartialVotes is true', () => {
       const players: Record<string, Player> = {
         'Alice': { isSpy: true, votedFor: null } as Player,
         'Bob': { isSpy: false, votedFor: 'Alice' } as Player,
@@ -95,7 +95,7 @@ describe('Spyfall Logic', () => {
       };
 
       const result = checkVoteResult(players, 2, { allowPartialVotes: true });
-      expect(result).toEqual({ winner: 'Civilians', forcedSpy: false });
+      expect(result).toEqual({ winner: null, forcedSpy: true });
     });
   });
 });

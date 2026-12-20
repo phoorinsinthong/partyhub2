@@ -94,7 +94,7 @@ export const WerewolfDigitalMode: React.FC = () => {
       </NeonCard>
 
       {/* Last Elimination Banner */}
-      {wwData.lastElimination && wwData.lastElimination.playerName && (
+      {wwData.lastElimination && wwData.lastElimination.reason && (
         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
           <NeonCard color="pink" className="p-4 text-center bg-red-500/10">
             <p className="text-red-400 font-black text-sm uppercase tracking-widest">
@@ -407,8 +407,8 @@ export const WerewolfDigitalMode: React.FC = () => {
             </div>
           </NeonCard>
 
-          {/* Wolf allies */}
-          {WOLF_ROLES.includes(myRole) && (
+          {/* Wolf allies (also visible to Minion) */}
+          {(WOLF_ROLES.includes(myRole) || myRole === 'minion') && (
             <NeonCard color="pink" className="p-3 bg-red-500/10 border-red-500/30">
               <p className="text-[11px] text-red-400 font-black uppercase tracking-widest flex items-center gap-2">
                 <Users size={14} /> เพื่อนหมาป่า: <span className="text-white normal-case font-bold">{Object.entries(wwPlayers).filter(([n, p]: [string, any]) => WOLF_ROLES.includes(p.role) && n !== userNickname && p.role !== 'gm').map(([n]) => n).join(', ') || 'ไม่มี'}</span>

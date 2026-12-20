@@ -61,7 +61,8 @@ const DrawingPlayingPhase: React.FC<Props> = ({
 }) => {
   const timerPercent = (timeLeft / roundTime) * 100;
   const timerColor = timeLeft > 30 ? 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)]' : timeLeft > 10 ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.8)]' : 'bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]';
-  const hint = currentWord ? `${currentWord.charAt(0)}${'＿'.repeat(currentWord.length - 1)}` : '';
+  const baseChars = currentWord ? Array.from(currentWord.replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, '')) : [];
+  const hint = baseChars.length > 0 ? `${baseChars[0]}${'＿'.repeat(Math.max(0, baseChars.length - 1))}` : '';
 
   return (
     <div className="fixed inset-0 z-40 bg-slate-950 flex flex-col" style={{ height: '100dvh' }}>

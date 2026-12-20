@@ -72,7 +72,8 @@ const Quiz: React.FC = () => {
     await runStartQuiz(async () => {
       feedback('gameStart');
       const qs = getShuffledQuestions(TOTAL_QUESTIONS, usedQuestionIds);
-      const newUsedIds = [...usedQuestionIds, ...qs.map(q => q._idx).filter(i => i !== undefined)];
+      const pickedIds = qs.map(q => q._idx).filter(i => i !== undefined);
+      const newUsedIds = usedQuestionIds.length + pickedIds.length >= 150 ? pickedIds : [...usedQuestionIds, ...pickedIds];
       const initScores: Record<string, number> = {};
       players.forEach((p) => { initScores[p] = 0; });
 
@@ -89,12 +90,11 @@ const Quiz: React.FC = () => {
   };
 
   const handleAnswer = async (choiceIdx: number) => {
-    if (selectedAnswer !== null || answers?.[currentQ]?.[userNickname || ''] || phase !== 'playing' || !roomId) return;
+    if (selectedAnswer !== null || answers?.[currentQ]?.[userNickname || ''] || phase !== 'playing' || timeLeft <= 0 || !roomId) return;
     await runSubmitAnswer(async () => {
       setSelectedAnswer(choiceIdx);
       const isCorrect = choiceIdx === question.answer;
-      if (isCorrect) feedback('success');
-      else feedback('error');
+      feedback('tap');
 
       const points = isCorrect ? 10 + timeLeft : 0;
       await roomStore.patchGameData(roomId, {
@@ -109,7 +109,8 @@ const Quiz: React.FC = () => {
     await runAdvance(async () => {
       if (currentQ + 1 >= questions.length) {
         const sortedScores = Object.entries(scores).sort((a, b) => (b[1] as number) - (a[1] as number));
-        const winners = sortedScores.length > 0 && (sortedScores[0][1] as number) > 0 ? [sortedScores[0][0]] : [];
+        const maxScore = sortedScores.length > 0 ? Number(sortedScores[0][1]) : 0;
+        const winners = maxScore > 0 ? sortedScores.filter(([, s]) => Number(s) === maxScore).map(([n]) => n) : [];
         await completeGameRound(roomStore, roomId, 'quiz', { phase: 'finished', timerEnd: null }, winners);
       } else {
         await safeUpdate(`rooms/${roomId}/gameData`, {
@@ -125,7 +126,8 @@ const Quiz: React.FC = () => {
     if (!isHost) return;
     await runPlayAgain(async () => {
       const qs = getShuffledQuestions(TOTAL_QUESTIONS, usedQuestionIds);
-      const newUsedIds = [...usedQuestionIds, ...qs.map(q => q._idx).filter(i => i !== undefined)];
+      const pickedIds = qs.map(q => q._idx).filter(i => i !== undefined);
+      const newUsedIds = usedQuestionIds.length + pickedIds.length >= 150 ? pickedIds : [...usedQuestionIds, ...pickedIds];
       const initScores: Record<string, number> = {};
       players.forEach((p) => { initScores[p] = 0; });
 

@@ -38,9 +38,10 @@ export const generateInitialState = (
   pool: { n: string; r: string[] }[],
   placeCategory: string,
   timerMinutes: number,
-  enableAccomplice: boolean
+  enableAccomplice: boolean,
+  chosenPlace?: { n: string; r: string[] }
 ): GameData => {
-  const targetPlace = pool[Math.floor(Math.random() * pool.length)];
+  const targetPlace = chosenPlace || pool[Math.floor(Math.random() * pool.length)];
   const shuffledPlayers = shuffle(playerList);
 
   const spyId = shuffledPlayers[0];
@@ -107,7 +108,7 @@ export const checkVoteResult = (
   players: Record<string, Player>,
   playerCount: number,
   options?: { allowPartialVotes?: boolean }
-): { winner: 'Civilians' | null, forcedSpy: boolean } | null => {
+): { winner: 'Civilians' | 'Spy' | null, forcedSpy: boolean } | null => {
   const gamePlayerList = Object.keys(players);
   if (!options?.allowPartialVotes) {
     const allVoted = gamePlayerList.every(p => players[p]?.votedFor);
@@ -124,22 +125,24 @@ export const checkVoteResult = (
 
   let maxVotes = 0;
   let maxTarget: string | null = null;
+  let isTie = false;
   Object.entries(voteCounts).forEach(([target, count]) => {
     if (count > maxVotes) {
       maxVotes = count;
       maxTarget = target;
+      isTie = false;
+    } else if (count === maxVotes) {
+      isTie = true;
     }
   });
 
   const spyName = gamePlayerList.find(p => players[p].isSpy);
 
-  // Strict majority only — more than half the room. The old `>= ceil(n/2)`
-  // convicted the spy on a dead-even split (2-2 in a 4p room) whenever his
-  // key happened to be inserted first, making the outcome depend on object
-  // key order instead of how people actually voted.
-  if (maxTarget === spyName && maxVotes * 2 > playerCount) {
-    return { winner: 'Civilians', forcedSpy: false };
-  } else {
+  // Official Spyfall rule:
+  // - Strict majority catches the Spy -> Spy gets 1 last-chance guess (forcedSpy: true).
+  // - Failed or tied vote -> Spy wins outright!
+  if (!isTie && maxTarget === spyName && maxVotes * 2 > playerCount) {
     return { winner: null, forcedSpy: true };
   }
+  return { winner: 'Spy', forcedSpy: false };
 };

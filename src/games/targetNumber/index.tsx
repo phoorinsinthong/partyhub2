@@ -145,17 +145,30 @@ const TargetNumber = () => {
     if (startGameRef.current) return;
     startGameRef.current = true;
 
-    const chooserIndex = Math.floor(Math.random() * playerNames.length);
+    const allPlayers = [...playerNames].sort((a, b) => {
+      const aTime = players[a]?.joinedAt || 0;
+      const bTime = players[b]?.joinedAt || 0;
+      return aTime - bTime;
+    });
+    // System picks fair random target [15..85] with randomized hint offset so
+    // (min + max) / 2 never leaks the exact target and nobody knows it early.
+    const num = Math.floor(Math.random() * 71) + 15;
+    const lowOffset = Math.floor(Math.random() * 7) + 2; // 2..8
+    const highOffset = 10 - lowOffset; // 2..8
+    const firstPlayerIndex = Math.floor(Math.random() * allPlayers.length);
 
     try {
       await safeUpdate(`rooms/${roomId}/gameData`, {
-        gameStatus: 'choosing_target',
-        targetChooser: playerNames[chooserIndex],
-        targetNumber: null,
-        range: null,
+        gameStatus: 'playing',
+        targetChooser: null,
+        targetNumber: num,
+        range: {
+          min: Math.max(1, num - lowOffset),
+          max: Math.min(100, num + highOffset),
+        },
         currentCount: 0,
-        currentPlayerIndex: null,
-        playerOrder: null,
+        currentPlayerIndex: firstPlayerIndex,
+        playerOrder: allPlayers,
         loser: null,
         lastMove: null,
         roundNumber: (gameData.roundNumber || 0) + 1,
@@ -168,7 +181,7 @@ const TargetNumber = () => {
 
   const handleSetTarget = async () => {
     const num = parseInt(selectedTarget, 10);
-    if (isNaN(num) || num < 1 || num > 100) return;
+    if (isNaN(num) || num < 15 || num > 95) return;
     if (advancingRef.current) return;
     advancingRef.current = true;
 
@@ -180,14 +193,16 @@ const TargetNumber = () => {
 
     const chooserIdx = allPlayers.indexOf(userNickname || '');
     const firstPlayerIndex = (chooserIdx + 1) % allPlayers.length;
+    const lowOffset = Math.floor(Math.random() * 7) + 2;
+    const highOffset = 10 - lowOffset;
 
     try {
       await safeUpdate(`rooms/${roomId}/gameData`, {
         gameStatus: 'playing',
         targetNumber: num,
         range: {
-          min: Math.max(1, num - 5),
-          max: Math.min(100, num + 5)
+          min: Math.max(1, num - lowOffset),
+          max: Math.min(100, num + highOffset)
         },
         currentCount: 0,
         currentPlayerIndex: firstPlayerIndex,

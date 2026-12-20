@@ -61,10 +61,11 @@ const MathRace = () => {
   const { runGuarded: runStart } = useActionGuard(phase);
   const { runGuarded: runReplay } = useActionGuard(phase);
 
+  const topMathScore = sortedScores.length > 0 ? Number(sortedScores[0][1]) : 0;
   usePersonalOutcome({
     gameId: 'mathrace',
     isFinished: phase === 'finished',
-    didWin: Boolean(sortedScores.length > 0 && sortedScores[0][0] === userNickname && (sortedScores[0][1] as number) > 0),
+    didWin: Boolean(topMathScore > 0 && userNickname && Number(scores[userNickname] || 0) === topMathScore),
   });
 
   const renderErrorToast = () => {
@@ -110,8 +111,8 @@ const MathRace = () => {
       }
       const nextQ = currentQuestion + 1;
       if (nextQ >= questions.length) {
-        const winner = sortedScores[0];
-        const winners = winner && (winner[1] as number) > 0 ? [winner[0]] : [];
+        const maxScore = sortedScores.length > 0 ? Number(sortedScores[0][1]) : 0;
+        const winners = maxScore > 0 ? sortedScores.filter(([, s]) => Number(s) === maxScore).map(([n]) => n) : [];
         const writeOk = await completeGameRound(
           roomStore,
           roomId,
@@ -161,8 +162,10 @@ const MathRace = () => {
 
   const handleSubmitAnswer = async () => {
     if (hasAnswered || alreadyAnswered || phase !== 'playing' || !roomId) return;
-    const numAnswer = parseInt(inputValue, 10);
-    if (isNaN(numAnswer)) return;
+    const trimmed = inputValue.trim();
+    if (!trimmed) return;
+    const numAnswer = Number(trimmed);
+    if (!Number.isInteger(numAnswer)) return;
 
     await runSubmitAnswer(async () => {
       const timerEnd = gameData.timerEnd || 0;
@@ -170,7 +173,7 @@ const MathRace = () => {
       const isCorrect = numAnswer === questions[currentQuestion]?.answer;
       const points = isCorrect ? Math.max(1, timeLeftLocal) : 0;
 
-      if (isCorrect) feedback('correctGuess');
+      feedback('tap');
 
       const ok = await roomStore.patchGameData(roomId, {
         [`answers/${currentQuestion}/${userNickname}`]: {
@@ -214,13 +217,14 @@ const MathRace = () => {
   // and the denominator counted players who had already left the room.
   useEffect(() => {
     if (!isHost || phase !== 'playing') return;
-    const onlineCount = players.filter((n) => roomData?.players?.[n]?.online !== false).length;
-    if (onlineCount === 0 || answeredCount < onlineCount) return;
+    const onlinePlayers = players.filter((n) => roomData?.players?.[n]?.online !== false);
+    const onlineAnsweredCount = onlinePlayers.filter((n) => Boolean(currentAnswers[n])).length;
+    if (onlinePlayers.length === 0 || onlineAnsweredCount < onlinePlayers.length) return;
     const tId = setTimeout(() => {
       safeUpdate(`rooms/${roomId}/gameData`, { phase: 'results', timerEnd: null });
     }, 0);
     return () => clearTimeout(tId);
-  }, [isHost, phase, answeredCount, players, roomData, roomId, safeUpdate]);
+  }, [isHost, phase, currentAnswers, players, roomData, roomId, safeUpdate]);
 
   if (!roomData) return null;
 

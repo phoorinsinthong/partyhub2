@@ -80,11 +80,11 @@ const Taboo = () => {
   }, [timeLeft]);
 
   const rawScores = roomData?.gameData?.scores || {};
-  const topScoreEntry = Object.entries(rawScores).sort((a, b) => (b[1] as number) - (a[1] as number))[0];
+  const maxScoreVal = Math.max(0, ...Object.values(rawScores).map((v) => Number(v) || 0));
   usePersonalOutcome({
     gameId: 'taboo',
     isFinished: phase === 'finished',
-    didWin: Boolean(topScoreEntry && topScoreEntry[0] === userNickname && (topScoreEntry[1] as number) > 0),
+    didWin: Boolean(maxScoreVal > 0 && userNickname && (Number(rawScores[userNickname]) || 0) === maxScoreVal),
     roundKey: roomData?.gameData?.round,
   });
 
@@ -108,7 +108,8 @@ const Taboo = () => {
 
       if (nextIndex >= describerOrder.length) {
         const sortedScores = Object.entries(scores).sort((a, b) => (b[1] as number) - (a[1] as number));
-        const winners = sortedScores.length > 0 && (sortedScores[0][1] as number) > 0 ? [sortedScores[0][0]] : [];
+        const maxScore = sortedScores.length > 0 ? Number(sortedScores[0][1]) : 0;
+        const winners = maxScore > 0 ? sortedScores.filter(([, s]) => Number(s) === maxScore).map(([n]) => n) : [];
         await completeGameRound(
           roomStore,
           roomId,
@@ -146,7 +147,7 @@ const Taboo = () => {
   const choosingDescriber =
     roomData?.gameData?.describerOrder?.[roomData?.gameData?.currentDescriberIndex ?? 0] ?? null;
   useDisconnectWatchdog({
-    enabled: isHost && phase === 'choosing',
+    enabled: isHost && (phase === 'choosing' || phase === 'playing'),
     subject: choosingDescriber,
     players: roomData?.players,
     onTrigger: () => {
@@ -204,7 +205,8 @@ const Taboo = () => {
     if (!isDescriber || skipsUsed >= MAX_SKIPS || phase !== 'choosing' || !roomId) return;
     await runSkip(async () => {
       feedback('tap');
-      const [newCard] = getRandomCards(1, usedWords, gameData.cardMode || 'all');
+      const excludeWords = gameData.previewCard?.word ? [...usedWords, gameData.previewCard.word] : usedWords;
+      const [newCard] = getRandomCards(1, excludeWords, gameData.cardMode || 'all');
       const result = await roomStore.adapter.runTransaction<number>(
         `rooms/${roomId}/gameData/skipsUsed`,
         (cur) => (typeof cur === 'number' && cur < MAX_SKIPS ? cur + 1 : undefined)

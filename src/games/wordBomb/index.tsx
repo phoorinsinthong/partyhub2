@@ -26,9 +26,24 @@ function shuffle(arr: any[]) {
   return a;
 }
 
-function getNextTurnIndex(currentIndex: number, turnOrder: string[], eliminated: string[]) {
+function getNextTurnIndex(
+  currentIndex: number,
+  turnOrder: string[],
+  eliminated: string[],
+  roomPlayers?: Record<string, { online?: boolean }>
+) {
   const total = turnOrder.length;
+  if (total === 0) return 0;
   let next = (currentIndex + 1) % total;
+  // Prefer online, non-eliminated players first
+  for (let i = 0; i < total; i++) {
+    const cand = turnOrder[next];
+    const isOnline = !roomPlayers || (roomPlayers[cand] && roomPlayers[cand].online !== false);
+    if (!eliminated.includes(cand) && isOnline) return next;
+    next = (next + 1) % total;
+  }
+  // Fallback to any non-eliminated player
+  next = (currentIndex + 1) % total;
   for (let i = 0; i < total; i++) {
     if (!eliminated.includes(turnOrder[next])) return next;
     next = (next + 1) % total;
@@ -92,8 +107,11 @@ const WordBomb: React.FC = () => {
         newPhase = 'finished';
       }
 
-      const nextTurnIndex = getNextTurnIndex(currentTurnIndex, turnOrder, newEliminated);
+      const nextTurnIndex = getNextTurnIndex(currentTurnIndex, turnOrder, newEliminated, roomData?.players);
       const newDuration = randomBombTime();
+      const usedCats: string[] = Array.isArray(gameData.usedCategories) ? gameData.usedCategories : [];
+      const catObj = getRandomCategories(1, usedCats)[0];
+      const nextUsedCats = usedCats.includes(catObj.category) ? [catObj.category] : [...usedCats, catObj.category];
       const updates = {
         lives: newLivesMap,
         eliminated: newEliminated,
@@ -101,6 +119,9 @@ const WordBomb: React.FC = () => {
         currentTurnIndex: nextTurnIndex,
         bombTime: newDuration,
         timerEnd: Date.now() + (newDuration * 1000),
+        category: catObj.category,
+        categoryExamples: catObj.examples,
+        usedCategories: nextUsedCats,
       };
 
       if (newPhase === 'finished') {
@@ -142,7 +163,7 @@ const WordBomb: React.FC = () => {
   const handleCorrectAnswer = async () => {
     if (!isHost) return;
     await runAdvance(async () => {
-      const nextIdx = getNextTurnIndex(currentTurnIndex, turnOrder, eliminated);
+      const nextIdx = getNextTurnIndex(currentTurnIndex, turnOrder, eliminated, roomData?.players);
       const newDuration = randomBombTime();
       await safeUpdate(`rooms/${roomId}/gameData`, {
         currentTurnIndex: nextIdx,
@@ -191,8 +212,9 @@ const WordBomb: React.FC = () => {
     await runAdvance(async () => {
       feedback('newRound');
 
-      const usedCats = gameData.usedCategories || [];
+      const usedCats: string[] = Array.isArray(gameData.usedCategories) ? gameData.usedCategories : [];
       const catObj = getRandomCategories(1, usedCats)[0];
+      const nextUsedCats = usedCats.includes(catObj.category) ? [catObj.category] : [...usedCats, catObj.category];
       const newDuration = randomBombTime();
       const firstIdx = turnOrder.findIndex((p: string) => survivors.includes(p));
 
@@ -203,7 +225,7 @@ const WordBomb: React.FC = () => {
         currentTurnIndex: firstIdx >= 0 ? firstIdx : 0,
         bombTime: newDuration,
         timerEnd: Date.now() + (newDuration * 1000),
-        usedCategories: [...usedCats, catObj.category],
+        usedCategories: nextUsedCats,
         roundNumber: (roundNumber || 1) + 1,
       });
     });

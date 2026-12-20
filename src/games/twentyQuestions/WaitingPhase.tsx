@@ -144,12 +144,12 @@ const WaitingPhase: React.FC<WaitingPhaseProps> = ({
               ))}
             </div>
           </div>
-          <GiantButton color="purple" onClick={handleStartGame} className="w-full max-w-xs" disabled={nonHostPlayers.length < 2}>
+          <GiantButton color="purple" onClick={handleStartGame} className="w-full max-w-xs" disabled={nonHostPlayers.length < 3}>
             <Play size={20} fill="currentColor" className="mr-2 inline-block mb-1" /> {t('insider.startGame')}
           </GiantButton>
-          {nonHostPlayers.length < 2 && (
+          {nonHostPlayers.length < 3 && (
             <p className="text-center text-[11px] font-black uppercase tracking-widest text-amber-500 bg-amber-500/10 border border-amber-500/30 p-3 rounded-2xl mt-2 w-full max-w-xs">
-              {t('taboo.minPlayers')} (ไม่นับ Host)
+              ต้องการผู้เล่นอย่างน้อย 3 คน (ไม่นับ Host ผู้ดำเนินเกม)
             </p>
           )}
         </>

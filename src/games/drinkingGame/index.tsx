@@ -278,15 +278,31 @@ const DrinkingGame: React.FC = () => {
                 </span>
               </div>
             ) : (
-              <div className="w-56 h-80 rounded-3xl border-4 border-slate-700 bg-slate-900/50 flex-center flex-col gap-4">
+              <div className="w-56 h-80 rounded-3xl border-4 border-slate-700 bg-slate-900/50 flex-center flex-col gap-4 p-4 text-center">
                 <span className="text-6xl text-slate-600">🏁</span>
-                <span className="font-display font-black text-xl text-slate-500 tracking-widest uppercase">
-                  ไพ่หมดแล้ว
+                <span className="font-display font-black text-xl text-slate-300 tracking-widest uppercase">
+                  ไพ่หมดแล้ว!
                 </span>
+                {isHost && (
+                  <GiantButton color="pink" onClick={resetGame} className="w-full py-3 text-sm">
+                    สับไพ่เล่นต่อ
+                  </GiantButton>
+                )}
               </div>
             )}
           </AnimatePresence>
         </div>
+
+        {currentCard && (
+          <div className="w-full max-w-sm px-4 py-3 rounded-2xl bg-slate-900/80 border border-amber-500/30 text-center">
+            <span className="text-xs font-black text-amber-400">
+              ไพ่ล่าสุด ({currentCard.v}):{' '}
+            </span>
+            <span className="text-xs font-bold text-slate-200">
+              {rules[currentCard.v] || DEFAULT_RULES[currentCard.v] || 'ทำตามกฎ!'}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="mt-auto pt-2 pb-4">

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { RotateCcw, LogOut, Pencil, Maximize2, X } from 'lucide-react';
 import { feedback } from '@/utils/feedback';
-import { useGameLeave, useTurnNotification, useGameTimer, useGameUpdate, useActionGuard, usePersonalOutcome } from '@/hooks';
+import { useGameLeave, useTurnNotification, useGameTimer, useGameUpdate, useActionGuard, usePersonalOutcome, useDisconnectWatchdog } from '@/hooks';
 import { useTranslation } from 'react-i18next';
 import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
@@ -118,7 +118,7 @@ const FakeArtist: React.FC = () => {
     setTimeout(() => setSkippedPlayer(null), 2000);
     const newTurnsPlayed = turnsPlayed + 1;
     const nextIndex = (currentTurnIndex + 1) % turnOrder.length;
-    const nextRound = currentRound + (currentTurnIndex + 1 >= turnOrder.length ? 1 : 0);
+    const nextRound = Math.min(totalRounds, Math.floor(newTurnsPlayed / turnOrder.length) + 1);
     const nextPhase = newTurnsPlayed >= totalTurnsNeeded ? 'voting' : 'drawing';
     roomStore.patchGameData(roomId, {
       currentTurnIndex: nextIndex,
@@ -261,7 +261,8 @@ const FakeArtist: React.FC = () => {
     const tally: Record<string, number> = {};
     Object.values(votes).forEach((v: any) => { tally[v] = (tally[v] || 0) + 1; });
     const sorted = Object.entries(tally).sort((a, b) => b[1] - a[1]);
-    const mostVoted = sorted[0][0];
+    const isTie = sorted.length >= 2 && sorted[0][1] === sorted[1][1];
+    const mostVoted = !isTie && sorted.length > 0 ? sorted[0][0] : '';
 
     (async () => {
       if (mostVoted === fakeArtist) {
@@ -280,18 +281,14 @@ const FakeArtist: React.FC = () => {
     })();
   }, [votes, phase, players, roomData, isHost, fakeArtist, roomId, safeUpdate]);
 
-  // Only the fake artist can submit the word guess in fake_guess. If they
-  // left or crashed during the phase, award the artists instead of waiting
-  // on a player who is never coming back.
-  useEffect(() => {
-    if (phase !== 'fake_guess') {
-      guessWatchdogRef.current = false;
-      return;
-    }
-    if (!isHost || !fakeArtist || !roomId || roomData?.players?.[fakeArtist]) return;
-    if (guessWatchdogRef.current) return;
-    guessWatchdogRef.current = true;
-    (async () => {
+  useDisconnectWatchdog({
+    enabled: isHost && phase === 'fake_guess',
+    subject: fakeArtist,
+    players: roomData?.players,
+    onTrigger: async () => {
+      if (!roomId || guessWatchdogRef.current) return;
+      guessWatchdogRef.current = true;
+      setErrorMsg(`ศิลปินปลอม (${fakeArtist}) หลุดการเชื่อมต่อ — ศิลปินตัวจริงชนะ!`);
       const artistWinners = turnOrder.filter(
         (name: string) => name !== fakeArtist && roomData?.players?.[name]
       );
@@ -303,8 +300,8 @@ const FakeArtist: React.FC = () => {
         artistWinners
       );
       if (!ok) guessWatchdogRef.current = false;
-    })();
-  }, [phase, isHost, fakeArtist, roomId, roomData, turnOrder]);
+    },
+  });
 
   const renderErrorToast = () => errorMsg ? (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-4 py-2 rounded-2xl font-bold text-sm shadow-xl">
@@ -381,7 +378,7 @@ const FakeArtist: React.FC = () => {
     pathsRef.current = newPaths; // optimistic; the DB echo re-syncs it
     const newTurnsPlayed = turnsPlayed + 1;
     const nextIndex = (currentTurnIndex + 1) % turnOrder.length;
-    const nextRound = currentRound + (currentTurnIndex + 1 >= turnOrder.length ? 1 : 0);
+    const nextRound = Math.min(totalRounds, Math.floor(newTurnsPlayed / turnOrder.length) + 1);
     const nextPhase = newTurnsPlayed >= totalTurnsNeeded ? 'voting' : 'drawing';
 
     await safeUpdate(`rooms/${roomId}/gameData`, {
@@ -418,7 +415,11 @@ const FakeArtist: React.FC = () => {
         const pool = available.length > 0 ? available : ALL_WORDS;
         word = pool[Math.floor(Math.random() * pool.length)];
       }
-      const fake = players[Math.floor(Math.random() * players.length)];
+      const fakeCandidates =
+        wordMode === 'custom' && roomData?.host && players.length > 1
+          ? players.filter((p) => p !== roomData.host)
+          : players;
+      const fake = fakeCandidates[Math.floor(Math.random() * fakeCandidates.length)];
       const order = shuffle(players);
       const startIndex = Math.floor(Math.random() * order.length);
       const colors: Record<string, string> = {};

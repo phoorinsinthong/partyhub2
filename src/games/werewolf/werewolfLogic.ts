@@ -32,8 +32,9 @@ export function checkWinCondition(playersData) {
   const vampires = alive.filter(([, p]) => p.role === 'vampire');
   if (vampires.length > 0 && vampires.length >= alive.length - vampires.length) return 'independent';
 
-  if (wolves.length === 0) return 'villager';
-  if (wolves.length >= nonWolves.length) return 'werewolf';
+  // Villagers win only when wolves AND hostile neutrals (serial killer / vampire) are eliminated.
+  if (wolves.length === 0 && serialKillers.length === 0 && vampires.length === 0) return 'villager';
+  if (wolves.length > 0 && wolves.length >= nonWolves.length) return 'werewolf';
   
   return null;
 }

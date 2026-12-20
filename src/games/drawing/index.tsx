@@ -182,16 +182,17 @@ const Drawing: React.FC = () => {
       let writeOk = true;
       if (nextRound >= drawerOrder.length) {
         const sortedScores = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
-        const winners = sortedScores.length > 0 && (sortedScores[0][1] as number) > 0 ? [sortedScores[0][0]] : [];
+        const maxScore = sortedScores.length > 0 ? Number(sortedScores[0][1]) : 0;
+        const winners = maxScore > 0 ? sortedScores.filter(([, s]) => Number(s) === maxScore).map(([n]) => n) : [];
         writeOk = await completeGameRound(roomStore, roomId, 'drawing', { phase: 'finished' }, winners);
         if (writeOk) feedback('victory');
       } else {
+        await safeUpdate(`rooms/${roomId}`, { drawingStrokes: [] });
         writeOk = await safeUpdate(`rooms/${roomId}/gameData`, {
           phase: 'choosing',
           round: nextRound,
           currentDrawer: drawerOrder[nextRound],
           currentWord: '',
-          drawing: [],
           guesses: {},
           roundStartedAt: 0,
         });

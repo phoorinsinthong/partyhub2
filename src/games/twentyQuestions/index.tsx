@@ -72,8 +72,9 @@ const TwentyQuestions = () => {
     });
 
     const sorted = Object.entries(voteCounts).sort((a, b) => b[1] - a[1]);
-    const topVoted = sorted.length > 0 ? sorted[0][0] : '';
-    const caughtInsider = topVoted === insiderName;
+    const isTie = sorted.length >= 2 && sorted[0][1] === sorted[1][1];
+    const topVoted = !isTie && sorted.length > 0 ? sorted[0][0] : '';
+    const caughtInsider = !isTie && topVoted === insiderName;
 
     const scoreUpdates: Record<string, any> = {};
     if (caughtInsider) {
@@ -129,11 +130,11 @@ const TwentyQuestions = () => {
   }, [roomData?.gameData?.phase]);
 
   const rawScores = roomData?.gameData?.scores || {};
-  const topScoreEntry = Object.entries(rawScores).sort((a, b) => (b[1] as number) - (a[1] as number))[0];
+  const maxScoreVal = Math.max(0, ...Object.values(rawScores).map((v) => Number(v) || 0));
   usePersonalOutcome({
     gameId: 'twentyquestions',
     isFinished: roomData?.gameData?.phase === 'finished',
-    didWin: Boolean(topScoreEntry && topScoreEntry[0] === userNickname && (topScoreEntry[1] as number) > 0),
+    didWin: Boolean(maxScoreVal > 0 && userNickname && (Number(rawScores[userNickname]) || 0) === maxScoreVal),
     roundKey: roomData?.gameData?.roundNumber,
   });
 

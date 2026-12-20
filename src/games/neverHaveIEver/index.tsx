@@ -44,11 +44,12 @@ const NeverHaveIEver: React.FC = () => {
 
   const handleStart = async () => {
     if (!isHost) return;
-    const stmt = getRandomStatement();
+    const stmt = getRandomStatement([]);
     await safeUpdate(`rooms/${roomId}/gameData`, {
       phase: 'playing',
       currentQuestionIndex: 0,
       currentStatement: stmt,
+      usedStatements: [stmt],
       responses: {},
     });
   };
@@ -64,10 +65,13 @@ const NeverHaveIEver: React.FC = () => {
     if (!isHost || advancingRef.current) return;
     advancingRef.current = true;
     try {
-      const stmt = getRandomStatement();
+      const used: string[] = Array.isArray(gameData.usedStatements) ? gameData.usedStatements : [];
+      const stmt = getRandomStatement(used);
+      const nextUsed = used.includes(stmt) ? [stmt] : [...used, stmt];
       await safeUpdate(`rooms/${roomId}/gameData`, {
         currentQuestionIndex: currentQIndex + 1,
         currentStatement: stmt,
+        usedStatements: nextUsed,
       });
     } finally {
       advancingRef.current = false;
