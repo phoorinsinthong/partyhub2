@@ -412,7 +412,7 @@ const Spyfall: React.FC = () => {
   // RENDER: WAITING / LOBBY
   // ═══════════════════════════════════════════════════════════════════════════════
 
-  if (roomData.status === 'waiting' || gameData.status === 'waiting') {
+  if (roomData.status === 'waiting' || !gameData.status || gameData.status === 'waiting') {
     return (
       <WaitingPhase
         renderErrorToast={renderErrorToast}

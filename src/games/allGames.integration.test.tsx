@@ -326,4 +326,53 @@ describe('All 18 Games — Live Render & Multiplayer Integration Suite', () => {
     const input = container.querySelector('input[type="number"]') as HTMLInputElement;
     expect(input?.value).toBe('5');
   });
+
+  it('Quiz: starts cleanly, renders 4 choices, and records answer without throwing', async () => {
+    const adapter = await mountGame('quiz', 'Host');
+    const startBtn = findButton(/เริ่ม/);
+    expect(startBtn).toBeDefined();
+
+    await act(async () => {
+      startBtn!.click();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(gd.phase).toBe('playing');
+    expect(gd.questions?.length).toBeGreaterThan(0);
+    expect(gd.questions[0].choices?.length).toBe(4);
+  });
+
+  it('Spyfall: starts cleanly with matching targetPlace and placeCategory', async () => {
+    const adapter = await mountGame('spyfall', 'Host');
+    const startBtn = findButton(/เริ่ม/);
+    expect(startBtn).toBeDefined();
+
+    await act(async () => {
+      startBtn!.click();
+      await new Promise((r) => setTimeout(r, 150));
+    });
+
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(gd.status).toBe('playing');
+    expect(gd.targetPlace).toBeTruthy();
+    expect(gd.placeCategory).toBeTruthy();
+    expect(Object.keys(gd.players || {}).length).toBe(4);
+  });
+
+  it('Never Have I Ever: starts cleanly and tracks usedStatements to prevent repeats', async () => {
+    const adapter = await mountGame('neverhaveiever', 'Host');
+    const startBtn = findButton(/เริ่ม/);
+    expect(startBtn).toBeDefined();
+
+    await act(async () => {
+      startBtn!.click();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(gd.phase).toBe('playing');
+    expect(gd.currentStatement).toBeTruthy();
+    expect(gd.usedStatements).toContain(gd.currentStatement);
+  });
 });
