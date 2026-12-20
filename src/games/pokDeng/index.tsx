@@ -71,17 +71,19 @@ const PokDeng: React.FC = () => {
     [roomId, dealerName]
   );
 
-  // Auto-advance from 'playing' to 'dealer_action' once every non-dealer player stands.
+  // Auto-advance from 'playing' to 'dealer_action' once every connected non-dealer player stands.
   useEffect(() => {
     if (!isHost || phase !== 'playing' || !roomId) return;
-    const nonDealers = Object.entries(playersData).filter(([name]) => name !== dealerName);
-    if (nonDealers.length === 0) return;
-    const allStanding = nonDealers.every(([, p]: [string, any]) => p?.status === 'stand' || p?.isPok);
+    const onlineNonDealers = Object.entries(playersData).filter(
+      ([name]) => name !== dealerName && roomData?.players?.[name]?.online !== false
+    );
+    if (onlineNonDealers.length === 0) return;
+    const allStanding = onlineNonDealers.every(([, p]: [string, any]) => p?.status === 'stand' || p?.isPok);
     if (!allStanding) return;
     void runAdvance(async () => {
       await safeUpdate({ phase: 'dealer_action' });
     });
-  }, [isHost, phase, roomId, playersData, dealerName, runAdvance, safeUpdate]);
+  }, [isHost, phase, roomId, playersData, roomData?.players, dealerName, runAdvance, safeUpdate]);
 
   if (!roomData) return null;
 
@@ -101,48 +103,49 @@ const PokDeng: React.FC = () => {
 
   const startGame = async (overrideBet?: number) => {
     if (!isHost) return;
-    const newDeck = shuffleDeck(createDeck());
-    const playersInit: Record<string, any> = {};
-    const startChips = gameData.settings?.startingChips || localSettings.startingChips || 1000;
-    const baseBet = overrideBet ?? localSettings.betAmount ?? 50;
+    await runAdvance(async () => {
+      const newDeck = shuffleDeck(createDeck());
+      const playersInit: Record<string, any> = {};
+      const startChips = gameData.settings?.startingChips || localSettings.startingChips || 1000;
+      const baseBet = overrideBet ?? localSettings.betAmount ?? 50;
 
-    playerNames.forEach((name) => {
-      const c1 = newDeck.pop()!;
-      const c2 = newDeck.pop()!;
-      const existingChips = typeof playersData[name]?.chips === 'number' ? playersData[name].chips : startChips;
-      const effectiveBet = name === roomData.host ? 0 : Math.min(baseBet, Math.max(0, existingChips));
-      const stats = calculatePokDeng([c1, c2]);
+      playerNames.forEach((name) => {
+        const c1 = newDeck.pop()!;
+        const c2 = newDeck.pop()!;
+        const existingChips = typeof playersData[name]?.chips === 'number' ? playersData[name].chips : startChips;
+        const effectiveBet = name === roomData.host ? 0 : Math.min(baseBet, Math.max(0, existingChips));
+        const stats = calculatePokDeng([c1, c2]);
 
-      playersInit[name] = {
-        hand: [c1, c2],
-        status: stats.isPok ? 'stand' : 'playing',
-        chips: existingChips,
-        bet: effectiveBet,
-        isPok: stats.isPok,
-        lastResult: null,
-      };
-    });
+        playersInit[name] = {
+          hand: [c1, c2],
+          status: stats.isPok ? 'stand' : 'playing',
+          chips: existingChips,
+          bet: effectiveBet,
+          isPok: stats.isPok,
+          lastResult: null,
+        };
+      });
 
-    const dealerHasPok = !!playersInit[roomData.host]?.isPok;
-    if (dealerHasPok) {
-      // Dealer Pok ends the round immediately (Thai standard, ADR-0002).
+      const dealerHasPok = !!playersInit[roomData.host]?.isPok;
+      if (dealerHasPok) {
+        await safeUpdate({
+          phase: 'dealer_action',
+          deck: newDeck,
+          players: playersInit,
+          settings: { ...localSettings, betAmount: baseBet },
+          roundSettled: false,
+        });
+        await settlePokDengRound(playersInit);
+        return;
+      }
+
       await safeUpdate({
-        phase: 'dealer_action',
+        phase: 'playing',
         deck: newDeck,
         players: playersInit,
         settings: { ...localSettings, betAmount: baseBet },
         roundSettled: false,
       });
-      await settlePokDengRound(playersInit);
-      return;
-    }
-
-    await safeUpdate({
-      phase: 'playing',
-      deck: newDeck,
-      players: playersInit,
-      settings: { ...localSettings, betAmount: baseBet },
-      roundSettled: false,
     });
   };
 

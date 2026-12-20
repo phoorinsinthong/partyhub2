@@ -30,7 +30,8 @@ const FinishedPhase: React.FC<FinishedPhaseProps> = ({
   renderErrorToast,
 }) => {
   const sortedScores = Object.entries(scores).sort((a, b) => (b[1] as number) - (a[1] as number));
-  const winner = sortedScores[0];
+  const topScore = sortedScores.length > 0 ? Number(sortedScores[0][1]) : 0;
+  const topWinners = topScore > 0 ? sortedScores.filter(([, s]) => Number(s) === topScore).map(([n]) => n) : [];
 
   return (
     <div className="flex-1 flex flex-col gap-4 py-4 bg-slate-950 pb-24">
@@ -41,12 +42,14 @@ const FinishedPhase: React.FC<FinishedPhaseProps> = ({
         <h2 className="font-black text-[28px] uppercase tracking-widest text-slate-200 mt-2 drop-shadow-md">จบเกม!</h2>
       </div>
 
-      {/* Winner */}
-      {winner && (winner[1] as number) > 0 && (
+      {/* Winner(s) */}
+      {topWinners.length > 0 && (
         <NeonCard color="amber" className="p-6 text-center border-amber-500/50 bg-amber-900/20 mx-4 shadow-[0_0_30px_rgba(245,158,11,0.15)]">
           <Crown size={32} className="text-amber-400 mx-auto mb-3 drop-shadow-[0_0_10px_rgba(245,158,11,0.8)]" />
-          <p className="font-black text-[18px] uppercase tracking-widest text-amber-500">{winner[0]}</p>
-          <p className="text-[32px] font-black text-white drop-shadow-md">{winner[1]} คะแนน</p>
+          <p className="font-black text-[18px] text-amber-400">
+            {topWinners.length > 1 ? `แชมป์ร่วม: ${topWinners.join(', ')}` : topWinners[0]}
+          </p>
+          <p className="text-[32px] font-black text-white drop-shadow-md">{topScore} คะแนน</p>
         </NeonCard>
       )}
 

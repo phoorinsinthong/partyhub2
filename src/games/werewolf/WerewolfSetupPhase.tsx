@@ -7,6 +7,17 @@ import { NeonCard } from '@/components/ui';
 import { GiantButton } from '@/components/ui';
 import { ROLE_CATEGORIES, ROLES } from './werewolfData';
 
+const AUTOMATED_ROLES = new Set([
+  'villager', 'werewolf', 'seer', 'bodyguard', 'witch', 'hunter',
+  'cupid', 'prince', 'minion', 'spellcaster', 'old_hag', 'aura_seer', 'mystic_wolf',
+]);
+
+const DECK_PRESETS: Array<{ label: string; count: number; deck: Record<string, number> }> = [
+  { label: 'ชุด 5 คน', count: 5, deck: { werewolf: 1, seer: 1, bodyguard: 1, villager: 2 } },
+  { label: 'ชุด 7 คน', count: 7, deck: { werewolf: 2, seer: 1, bodyguard: 1, witch: 1, villager: 2 } },
+  { label: 'ชุด 9 คน', count: 9, deck: { werewolf: 2, minion: 1, seer: 1, bodyguard: 1, witch: 1, hunter: 1, villager: 2 } },
+];
+
 export const WerewolfSetupPhase: React.FC = () => {
   const { t } = useTranslation();
   const { roomData, userNickname } = useGame();
@@ -155,17 +166,36 @@ export const WerewolfSetupPhase: React.FC = () => {
             </button>
           </div>
 
+          <div className="flex flex-wrap gap-2 mb-4">
+            {DECK_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => safeUpdate(`rooms/${roomId}/gameData/wwData/deckCounts`, preset.deck)}
+                className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold active:scale-95 transition-all"
+              >
+                ✨ {preset.label}
+              </button>
+            ))}
+          </div>
+
           {showDeckSetup && Object.entries(ROLE_CATEGORIES).map(([teamKey, teamInfo]) => (
             <div key={teamKey} className="mb-4">
               <p className="text-[11px] font-black uppercase tracking-widest mb-2" style={{ color: teamInfo.color }}>{teamInfo.name}</p>
               <div className="grid grid-cols-1 gap-2">
                 {Object.entries(ROLES).filter(([, r]) => r.team === teamKey).map(([roleKey, role]) => {
                   const count = deckCounts[roleKey] || 0;
+                  const isAuto = AUTOMATED_ROLES.has(roleKey);
                   return (
                     <div key={roleKey} className="flex justify-between items-center p-3 bg-slate-800/50 border border-slate-700 rounded-xl" style={{ borderLeftWidth: '4px', borderLeftColor: role.color }}>
                       <div className="flex items-center gap-3 overflow-hidden">
-                        <span className="text-xl bg-slate-900 w-8 h-8 rounded-full flex items-center justify-center shadow-inner">{role.icon}</span>
-                        <span className="text-[12px] font-bold truncate" style={{ color: role.color }}>{role.name}</span>
+                        <span className="text-xl bg-slate-900 w-8 h-8 rounded-full flex items-center justify-center shadow-inner shrink-0">{role.icon}</span>
+                        <div className="min-w-0">
+                          <span className="text-[12px] font-bold truncate block" style={{ color: role.color }}>{role.name}</span>
+                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded inline-block mt-0.5 ${isAuto ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-700 text-slate-300'}`}>
+                            {isAuto ? 'อัตโนมัติ (Core)' : 'GM คุมมือ'}
+                          </span>
+                        </div>
                       </div>
                       <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-700 shrink-0">
                         <button

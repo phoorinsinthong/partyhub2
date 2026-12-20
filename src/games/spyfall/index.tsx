@@ -87,12 +87,19 @@ const Spyfall: React.FC = () => {
   // Round countdown. Previously timeLeft was never set, so every client sat at
   // 0:00 and expiry did nothing. House rule on expiry: civilians failed to
   // identify the spy in time — spy wins.
+  const timeExpiredRef = useRef(false);
+  useEffect(() => {
+    if (gameData.status !== 'playing') timeExpiredRef.current = false;
+  }, [gameData.status]);
+
   const handleTimeExpired = useCallback(async () => {
-    if (!isHostActually || gameData.status !== 'playing' || !roomId) return;
+    if (!isHostActually || gameData.status !== 'playing' || !roomId || timeExpiredRef.current) return;
+    timeExpiredRef.current = true;
     const gamePlayers = gameData.players || {};
     const spyTeam = gamePlayerList.filter((p) => gamePlayers[p]?.isSpy || gamePlayers[p]?.isAccomplice);
-    await completeGameRound(roomStore, roomId, 'spyfall', { status: 'finished', winner: 'Spy' }, spyTeam);
-    await roomStore.patchRoom(roomId, { status: 'finished' });
+    const ok = await completeGameRound(roomStore, roomId, 'spyfall', { status: 'finished', winner: 'Spy' }, spyTeam);
+    if (ok) await roomStore.patchRoom(roomId, { status: 'finished' });
+    else timeExpiredRef.current = false;
   }, [isHostActually, gameData.status, gameData.players, gamePlayerList, roomId]);
 
   const { timeLeft } = useGameTimer(

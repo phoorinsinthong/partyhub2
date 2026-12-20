@@ -312,11 +312,8 @@ const Blackjack: React.FC = () => {
             data={data}
             userNickname={userNickname}
             currentTurn={currentTurn}
-            phase={phase}
             avatar={roomData.players[name]?.avatar}
             avatarColor={roomData.players[name]?.avatarColor}
-            handleHit={handleHit}
-            handleStand={handleStand}
           />
         ))}
       </div>

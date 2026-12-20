@@ -76,13 +76,16 @@ const WordBomb: React.FC = () => {
   useTurnNotification(isMyTurn, phase);
 
   const [exploding, setExploding] = useState(false);
+  const [mysteryFuse, setMysteryFuse] = useState(true);
+  const [hostPlays, setHostPlays] = useState(false);
   const explodedRef = useRef(false);
   const { runGuarded: runAdvance } = useActionGuard(`${currentTurnIndex}:${phase}`);
 
   const survivors = turnOrder.filter((p: string) => !eliminated.includes(p));
+  const activeHostPlays = Boolean(gameData.hostPlays);
   usePersonalOutcome({
     gameId: 'wordbomb',
-    isFinished: phase === 'finished' && !isHost,
+    isFinished: phase === 'finished' && (!isHost || activeHostPlays),
     didWin: survivors[0] === userNickname,
     roundKey: roundNumber,
   });
@@ -173,18 +176,18 @@ const WordBomb: React.FC = () => {
     });
   };
 
-  const nonHostPlayers = players.filter(p => p !== roomData?.host);
+  const eligiblePlayers = hostPlays ? players : players.filter(p => p !== roomData?.host);
 
   const handleStartGame = async () => {
     if (!isHost) return;
-    if (nonHostPlayers.length < 2) {
-      setErrorMsg(MIN_PLAYERS_WARNING);
+    if (eligiblePlayers.length < 2) {
+      setErrorMsg(hostPlays ? 'ต้องการผู้เล่นอย่างน้อย 2 คน' : MIN_PLAYERS_WARNING);
       return;
     }
     await runAdvance(async () => {
       feedback('gameStart');
 
-      const shuffled = shuffle(nonHostPlayers);
+      const shuffled = shuffle(eligiblePlayers);
       const livesMap: Record<string, number> = {};
       shuffled.forEach(p => { livesMap[p] = MAX_LIVES; });
 
@@ -203,6 +206,8 @@ const WordBomb: React.FC = () => {
         usedCategories: [catObj.category],
         roundNumber: 1,
         eliminated: [],
+        mysteryFuse,
+        hostPlays,
       });
     });
   };
@@ -248,8 +253,12 @@ const WordBomb: React.FC = () => {
       {phase === 'waiting' && (
         <WaitingPhase
           isHost={isHost}
-          canStart={nonHostPlayers.length >= 2}
-          minPlayersWarning={MIN_PLAYERS_WARNING}
+          canStart={eligiblePlayers.length >= 2}
+          minPlayersWarning={hostPlays ? 'ต้องการผู้เล่นอย่างน้อย 2 คน' : MIN_PLAYERS_WARNING}
+          mysteryFuse={mysteryFuse}
+          setMysteryFuse={setMysteryFuse}
+          hostPlays={hostPlays}
+          setHostPlays={setHostPlays}
           showConfirm={showConfirm}
           confirmLeave={confirmLeave}
           cancelLeave={cancelLeave}
@@ -276,6 +285,7 @@ const WordBomb: React.FC = () => {
           category={category}
           timeLeft={timeLeft}
           bombTime={bombTime}
+          mysteryFuse={gameData.mysteryFuse !== false}
           exploding={exploding}
           isMyTurn={isMyTurn}
           activePlayer={activePlayer}

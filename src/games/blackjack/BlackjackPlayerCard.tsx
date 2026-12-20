@@ -8,11 +8,8 @@ interface Props {
   data: any;
   userNickname: string | null;
   currentTurn: string | null;
-  phase: string;
   avatar?: string;
   avatarColor?: string;
-  handleHit: () => void;
-  handleStand: () => void;
 }
 
 export const BlackjackPlayerCard: React.FC<Props> = ({
@@ -66,7 +63,7 @@ export const BlackjackPlayerCard: React.FC<Props> = ({
         <div className="flex items-center gap-2">
           {evalHand.isBlackjack ? (
             <span className="text-[10px] font-black bg-amber-500/20 border border-amber-400 text-amber-300 px-2 py-1 rounded-md">
-              BLACKJACK!
+              แบล็คแจ็ค!
             </span>
           ) : isBust ? (
             <span className="text-[10px] font-black bg-red-950/50 border border-red-500/30 text-red-400 px-2 py-1 rounded-md">

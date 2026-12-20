@@ -4,7 +4,7 @@ import { useGame } from '@/contexts/GameContext';
 import { useGameUpdate, useGameTimer, useGameLeave, useActionGuard } from '@/hooks';
 import { roomStore } from '@/store';
 import { completeGameRound } from '@/store/gameOutcome';
-import { getShuffledQuestions } from './quizData';
+import { getShuffledQuestions, QUIZ_QUESTIONS } from './quizData';
 import { feedback } from '@/utils/feedback';
 import { LogOut } from 'lucide-react';
 
@@ -73,7 +73,7 @@ const Quiz: React.FC = () => {
       feedback('gameStart');
       const qs = getShuffledQuestions(TOTAL_QUESTIONS, usedQuestionIds);
       const pickedIds = qs.map(q => q._idx).filter(i => i !== undefined);
-      const newUsedIds = usedQuestionIds.length + pickedIds.length >= 150 ? pickedIds : [...usedQuestionIds, ...pickedIds];
+      const newUsedIds = usedQuestionIds.length + pickedIds.length >= QUIZ_QUESTIONS.length ? pickedIds : [...usedQuestionIds, ...pickedIds];
       const initScores: Record<string, number> = {};
       players.forEach((p) => { initScores[p] = 0; });
 
@@ -127,7 +127,7 @@ const Quiz: React.FC = () => {
     await runPlayAgain(async () => {
       const qs = getShuffledQuestions(TOTAL_QUESTIONS, usedQuestionIds);
       const pickedIds = qs.map(q => q._idx).filter(i => i !== undefined);
-      const newUsedIds = usedQuestionIds.length + pickedIds.length >= 150 ? pickedIds : [...usedQuestionIds, ...pickedIds];
+      const newUsedIds = usedQuestionIds.length + pickedIds.length >= QUIZ_QUESTIONS.length ? pickedIds : [...usedQuestionIds, ...pickedIds];
       const initScores: Record<string, number> = {};
       players.forEach((p) => { initScores[p] = 0; });
 

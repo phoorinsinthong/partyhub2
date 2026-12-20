@@ -4,6 +4,7 @@ import { useGameLeave, useGameUpdate, useGameTimer, usePersonalOutcome } from '@
 import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
 import { completeGameRound } from '@/store/gameOutcome';
+import { getSharedWinners } from '@/utils/scoring';
 import { useTranslation } from 'react-i18next';
 import { feedback } from '@/utils/feedback';
 
@@ -275,8 +276,7 @@ const TwentyQuestions = () => {
 
     try {
       if (roundNumber >= nonHostPlayers.length) {
-        const sortedScores = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1]);
-        const winners = sortedScores.length > 0 && (sortedScores[0][1] as number) > 0 ? [sortedScores[0][0]] : [];
+        const winners = getSharedWinners(scores);
         const writeOk = await completeGameRound(
           roomStore,
           roomId || '',

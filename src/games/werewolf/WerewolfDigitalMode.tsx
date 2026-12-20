@@ -9,8 +9,7 @@ import { WerewolfRoleReveal } from './WerewolfRoleReveal';
 import { StarsBackground, AmbientMist } from './WerewolfVFX';
 import { ROLES, VOICE_SCRIPTS } from './werewolfData';
 import { WOLF_ROLES, resolveNightActions, nightActionKey } from './werewolfLogic';
-import { NeonCard } from '@/components/ui';
-import { GiantButton } from '@/components/ui';
+import { NeonCard, GiantButton, HoldToRevealCard } from '@/components/ui';
 import { TimerDisplay } from '@/components/game-ui';
 
 // Dummy components for VFX until we pass them in or extract them
@@ -390,22 +389,24 @@ export const WerewolfDigitalMode: React.FC = () => {
       {/* Player View */}
       {!isGM && (
         <div className="space-y-4 w-full">
-          {/* Role Card */}
-          <NeonCard 
-            color="slate" 
-            className="p-4 flex items-center gap-4 cursor-pointer active:scale-95 transition-all" 
-            onClick={() => setShowRoleReveal(true)}
-            style={{ borderLeft: `6px solid ${roleInfo?.color || '#666'}` }}
-          >
-            <div className="text-4xl drop-shadow-md">{roleInfo?.icon || '❓'}</div>
-            <div className="flex-1">
-              <p className="font-display font-black text-xl uppercase tracking-widest" style={{ color: roleInfo?.color, textShadow: `0 0 10px ${roleInfo?.color}40` }}>{roleInfo?.name || 'ไม่ทราบ'}</p>
-              <p className="text-[10px] text-slate-400 mt-1 leading-tight">{roleInfo?.description || ''}</p>
+          {/* Role Card (Hold-to-Reveal anti-shoulder-surf) */}
+          <HoldToRevealCard className="!h-[150px]" placeholderText="กดค้างไว้เพื่อแอบดูบทบาทของคุณ">
+            <div className="flex items-center gap-4 w-full px-2">
+              <div className="text-4xl drop-shadow-md shrink-0">{roleInfo?.icon || '❓'}</div>
+              <div className="flex-1 min-w-0">
+                <p className="font-display font-black text-xl uppercase tracking-widest truncate" style={{ color: roleInfo?.color, textShadow: `0 0 10px ${roleInfo?.color}40` }}>{roleInfo?.name || 'ไม่ทราบ'}</p>
+                <p className="text-[11px] text-slate-300 mt-1 leading-snug line-clamp-3">{roleInfo?.description || ''}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="ดูรายละเอียดบทบาท"
+                onClick={(e) => { e.stopPropagation(); setShowRoleReveal(true); }}
+                className="w-8 h-8 rounded-full bg-slate-800 flex-center shrink-0"
+              >
+                <Info size={16} className="text-slate-300" />
+              </button>
             </div>
-            <div className="w-8 h-8 rounded-full bg-slate-800 flex-center">
-              <Info size={16} className="text-slate-400" />
-            </div>
-          </NeonCard>
+          </HoldToRevealCard>
 
           {/* Wolf allies (also visible to Minion) */}
           {(WOLF_ROLES.includes(myRole) || myRole === 'minion') && (

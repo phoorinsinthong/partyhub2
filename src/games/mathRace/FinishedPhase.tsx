@@ -29,7 +29,8 @@ export const FinishedPhase: React.FC<FinishedPhaseProps> = ({
   requestLeave,
 }) => {
   const { t } = useTranslation();
-  const winner = sortedScores[0];
+  const topScore = sortedScores.length > 0 ? Number(sortedScores[0][1]) : 0;
+  const topWinners = topScore > 0 ? sortedScores.filter(([, s]) => Number(s) === topScore).map(([n]) => n) : [];
 
   return (
     <>
@@ -40,16 +41,18 @@ export const FinishedPhase: React.FC<FinishedPhaseProps> = ({
           <h2 className="font-black text-[28px] uppercase tracking-widest text-white mt-2 drop-shadow-md">{t('common.finished') || 'จบเกม!'}</h2>
         </div>
 
-        {winner && (winner[1] as number) > 0 && (
+        {topWinners.length > 0 && (
           <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
             className="p-6 text-center border-amber-500/50 bg-amber-900/20 mx-4 shadow-[0_0_30px_rgba(245,158,11,0.15)] rounded-3xl border"
           >
             <Crown size={32} className="text-amber-400 mx-auto mb-3 drop-shadow-[0_0_10px_rgba(245,158,11,0.8)]" />
-            <p className="text-[10px] font-black text-amber-500/70 uppercase tracking-widest mb-1">{t('common.winner')}</p>
-            <p className="font-black text-[24px] uppercase tracking-widest text-amber-400 drop-shadow-md">{winner[0]}</p>
-            <p className="text-[32px] font-black text-white drop-shadow-md mt-1">{winner[1] as number} <span className="text-[16px] text-slate-400">{t('common.points')}</span></p>
+            <p className="text-[10px] font-black text-amber-500/70 uppercase tracking-widest mb-1">
+              {topWinners.length > 1 ? 'แชมป์ร่วม' : t('common.winner')}
+            </p>
+            <p className="font-black text-[22px] text-amber-400 drop-shadow-md">{topWinners.join(', ')}</p>
+            <p className="text-[32px] font-black text-white drop-shadow-md mt-1">{topScore} <span className="text-[16px] text-slate-400">{t('common.points')}</span></p>
           </motion.div>
         )}
 

@@ -13,7 +13,7 @@ interface Props {
   callAmount: number;
   raiseAmount: number;
   setRaiseAmount: (amount: number) => void;
-  handleAction: (type: 'fold' | 'call' | 'raise') => void;
+  handleAction: (type: 'fold' | 'call' | 'raise', overrideRaise?: number) => void;
   onRebuy: () => void;
   lastWinners: string[];
   lastWinningHand: string;
@@ -44,10 +44,10 @@ export const PokerActionPanel: React.FC<Props> = ({
   const liveHand = canEvaluate ? evaluatePokerHand(myData.hand, communityCards) : null;
 
   const presets = [
-    { label: 'Min', value: Math.min(20, maxRaise) },
-    { label: '½ Pot', value: Math.min(Math.max(10, Math.floor(pot / 2)), maxRaise) },
-    { label: 'Pot', value: Math.min(Math.max(10, pot), maxRaise) },
-    { label: 'ALL-IN', value: maxRaise },
+    { label: 'ขั้นต่ำ', value: Math.min(20, maxRaise) },
+    { label: '½ กอง', value: Math.min(Math.max(10, Math.floor(pot / 2)), maxRaise) },
+    { label: 'เต็มกอง', value: Math.min(Math.max(10, pot), maxRaise) },
+    { label: 'เทหมด', value: maxRaise },
   ].filter((p) => p.value > 0);
 
   return (
@@ -102,12 +102,12 @@ export const PokerActionPanel: React.FC<Props> = ({
               type="button"
               onClick={() => {
                 if (effectiveRaise !== raiseAmount) setRaiseAmount(effectiveRaise);
-                handleAction('raise');
+                handleAction('raise', effectiveRaise);
               }}
               disabled={maxRaise <= 0}
               className="flex-1 min-h-[44px] py-3 text-[12px] font-black uppercase tracking-widest rounded-xl border border-emerald-500 bg-emerald-500 text-slate-900 shadow-[0_0_15px_rgba(16,185,129,0.4)] active:scale-95 transition-all disabled:opacity-40 disabled:grayscale"
             >
-              {effectiveRaise >= maxRaise && maxRaise > 0 ? 'ALL-IN' : `เกทับ ${effectiveRaise}`}
+              {effectiveRaise >= maxRaise && maxRaise > 0 ? 'เทหมดหน้าตัก' : `เกทับ ${effectiveRaise}`}
             </button>
           </div>
 

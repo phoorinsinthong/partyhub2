@@ -52,7 +52,7 @@ export const BlackjackResultModal: React.FC<Props> = ({
                 label = `เกิน 21 (${evalHand.score})`;
                 badgeClass = 'text-red-400 bg-red-950/50 border-red-500/50';
               } else if (outcome === 'blackjack') {
-                label = 'BLACKJACK! 👑';
+                label = 'แบล็คแจ็ค! 👑';
                 badgeClass = 'text-amber-300 bg-amber-500/20 border-amber-400';
               } else if (outcome === 'win') {
                 label = `ชนะ! (${evalHand.score}) 🏆`;

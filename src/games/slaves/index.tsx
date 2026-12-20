@@ -399,9 +399,14 @@ const Slaves: React.FC = () => {
           const selectedPlay = selectedCards.length > 0 ? analyzePlay(selectedCards) : null;
           const canPlaySelected = selectedCards.length > 0 && validatePlay(selectedCards, table, activeSettings);
           const tableEmpty = !table?.cards || table.cards.length === 0;
-          const comboLabel = selectedPlay
-            ? ({ single: 'ใบเดี่ยว', pair: 'คู่', triple: 'ตอง (ตัดใบเดี่ยว)', quad: 'โฟร์ (ตัดคู่)' }[selectedPlay.type] || selectedPlay.type) + ` ${selectedPlay.highestCard.value}`
-            : null;
+          const isDisallowedStraight =
+            !activeSettings.allowStraight &&
+            selectedPlay &&
+            (selectedPlay.type === 'straight' || selectedPlay.type === 'straight_flush');
+          const comboLabel =
+            selectedPlay && !isDisallowedStraight
+              ? ({ single: 'ใบเดี่ยว', pair: 'คู่', triple: 'ตอง (ตัดใบเดี่ยว)', quad: 'โฟร์ (ตัดคู่)' }[selectedPlay.type] || selectedPlay.type) + ` ${selectedPlay.highestCard.value}`
+              : null;
 
           return (
             <div className="space-y-2.5">

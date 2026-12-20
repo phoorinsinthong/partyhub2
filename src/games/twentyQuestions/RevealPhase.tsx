@@ -1,7 +1,6 @@
 import React from 'react';
 import { Clock, Shuffle } from 'lucide-react';
-import { NeonCard } from '@/components/ui';
-import { GiantButton } from '@/components/ui';
+import { NeonCard, GiantButton, HoldToRevealCard } from '@/components/ui';
 
 interface RevealPhaseProps {
   t: any;
@@ -56,30 +55,30 @@ const RevealPhase: React.FC<RevealPhaseProps> = ({
         </NeonCard>
       )}
 
-      {isInsider && !isModerator && (
-        <NeonCard color="purple" className="p-8 w-full max-w-xs text-center border-purple-500/30 bg-purple-950/20">
-          <p className="text-[10px] font-black text-purple-400 uppercase tracking-widest mb-3">{t('insider.roleInsider')} 🕵️</p>
-          {showCategory && <p className="text-[11px] font-bold text-slate-400 mb-4">{t('insider.category', { name: category })}</p>}
-          <p className="font-black text-[36px] text-white drop-shadow-[0_0_15px_rgba(168,85,247,0.5)] mb-4 leading-tight">{secretWord}</p>
-          <p className="text-[11px] font-medium text-slate-400 bg-slate-900/50 p-3 rounded-xl border border-slate-800">{t('insider.roleInsiderDesc')}</p>
-          <div className="flex flex-col items-center gap-3 mt-8">
-            <div className="w-6 h-6 border-4 border-slate-800 border-t-purple-500 rounded-full animate-spin shadow-[0_0_10px_rgba(168,85,247,0.5)]" />
+      {!isModerator && (
+        <div className="w-full max-w-xs flex flex-col items-center gap-4">
+          <HoldToRevealCard placeholderText="กดค้างไว้เพื่อดูบทบาทของคุณ">
+            {isInsider ? (
+              <div className="text-center">
+                <p className="text-[11px] font-black text-purple-400 uppercase tracking-widest mb-2">{t('insider.roleInsider')} 🕵️</p>
+                {showCategory && <p className="text-[11px] font-bold text-slate-400 mb-3">{t('insider.category', { name: category })}</p>}
+                <p className="font-black text-[34px] text-white drop-shadow-[0_0_15px_rgba(168,85,247,0.5)] mb-3 leading-tight">{secretWord}</p>
+                <p className="text-[11px] font-medium text-slate-300 bg-slate-950/60 p-2.5 rounded-xl border border-slate-700">{t('insider.roleInsiderDesc')}</p>
+              </div>
+            ) : (
+              <div className="text-center">
+                <p className="text-[11px] font-black text-emerald-400 uppercase tracking-widest mb-2">{t('insider.roleCommon')} 🏘️</p>
+                {showCategory && <p className="text-[11px] font-bold text-slate-400 mb-3">{t('insider.category', { name: category })}</p>}
+                <p className="font-black text-[40px] text-emerald-400 drop-shadow-[0_0_20px_rgba(16,185,129,0.5)] mb-3">???</p>
+                <p className="text-[11px] font-medium text-slate-300 bg-slate-950/60 p-2.5 rounded-xl border border-slate-700">{t('insider.roleCommonDesc')}</p>
+              </div>
+            )}
+          </HoldToRevealCard>
+          <div className="flex flex-col items-center gap-2 mt-2">
+            <div className="w-6 h-6 border-4 border-slate-800 border-t-purple-500 rounded-full animate-spin" />
             <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 animate-pulse">{t('insider.waitingHost')}</span>
           </div>
-        </NeonCard>
-      )}
-
-      {!isModerator && !isInsider && (
-        <NeonCard color="emerald" className="p-8 w-full max-w-xs text-center border-emerald-500/30 bg-emerald-950/20">
-          <p className="text-[10px] font-black text-emerald-400 uppercase tracking-widest mb-3">{t('insider.roleCommon')} 🏘️</p>
-          {showCategory && <p className="text-[11px] font-bold text-slate-400 mb-4">{t('insider.category', { name: category })}</p>}
-          <p className="font-black text-[42px] text-emerald-400 drop-shadow-[0_0_20px_rgba(16,185,129,0.5)] mb-4">???</p>
-          <p className="text-[11px] font-medium text-slate-400 bg-slate-900/50 p-3 rounded-xl border border-slate-800">{t('insider.roleCommonDesc')}</p>
-          <div className="flex flex-col items-center gap-3 mt-8">
-            <div className="w-6 h-6 border-4 border-slate-800 border-t-emerald-500 rounded-full animate-spin shadow-[0_0_10px_rgba(16,185,129,0.5)]" />
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 animate-pulse">{t('insider.waitingHost')}</span>
-          </div>
-        </NeonCard>
+        </div>
       )}
     </div>
   );

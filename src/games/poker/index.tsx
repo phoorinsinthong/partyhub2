@@ -90,11 +90,14 @@ const Poker: React.FC = () => {
         const eligibleContenders = sp.eligiblePlayers.filter((n) => !foldedSet.has(n));
         if (eligibleContenders.length === 0) return;
         const scored = eligibleContenders
-          .map((name) => ({ name, ...evalFor(name) }))
+          .map((playerName) => {
+            const evalRes = evalFor(playerName);
+            return { playerName, handName: evalRes.name, score: evalRes.score };
+          })
           .sort((a, b) => b.score - a.score);
         const topScore = scored[0].score;
-        if (!bestHandName) bestHandName = scored[0].name;
-        const potWinners = scored.filter((s) => s.score === topScore).map((s) => s.name);
+        if (!bestHandName) bestHandName = scored[0].handName;
+        const potWinners = scored.filter((s) => s.score === topScore).map((s) => s.playerName);
         const share = Math.floor(sp.amount / potWinners.length);
         let rem = sp.amount - share * potWinners.length;
         potWinners.forEach((w) => {
@@ -246,12 +249,15 @@ const Poker: React.FC = () => {
         const otherActive = active.filter((p) => p !== lonePlayer);
         const maxOtherBet = Math.max(...otherActive.map((p: any) => p.currentRoundBet));
 
-        if (lonePlayer.currentRoundBet > maxOtherBet) {
+        if (lonePlayer.currentRoundBet > maxOtherBet && lonePlayerName) {
           const refund = lonePlayer.currentRoundBet - maxOtherBet;
-          // Mutate the players object itself — this update already carries
-          // `players` as a whole-object key (set by handleAction), and mixing
-          // it with `players/X/...` path keys makes Firebase reject the merge.
-          currentPlayers[lonePlayerName] = { ...lonePlayer, chips: lonePlayer.chips + refund };
+          // Deduct refund from totalBet too so calculateSidePots never double-pays the refunded amount.
+          currentPlayers[lonePlayerName] = {
+            ...lonePlayer,
+            chips: lonePlayer.chips + refund,
+            currentRoundBet: lonePlayer.currentRoundBet - refund,
+            totalBet: Math.max(0, (lonePlayer.totalBet || 0) - refund),
+          };
           updates.pot = (updates.pot !== undefined ? updates.pot : pot) - refund;
         }
       }
@@ -303,7 +309,7 @@ const Poker: React.FC = () => {
     return updates;
   };
 
-  const handleAction = async (type: 'fold' | 'call' | 'raise') => {
+  const handleAction = async (type: 'fold' | 'call' | 'raise', overrideRaise?: number) => {
     if (currentTurn !== userNickname) return;
     if (advancingRef.current) return;
     advancingRef.current = true;
@@ -327,7 +333,8 @@ const Poker: React.FC = () => {
         updates.pot = pot + callAmountLocal;
         newPlayersData[userNickname!].hasActed = true;
       } else if (type === 'raise') {
-        const totalRaise = currentBet - myDataLocal.currentRoundBet + raiseAmount;
+        const chosenRaise = typeof overrideRaise === 'number' ? overrideRaise : raiseAmount;
+        const totalRaise = currentBet - myDataLocal.currentRoundBet + chosenRaise;
         const actualRaise = Math.min(myDataLocal.chips, totalRaise);
         newPlayersData[userNickname!].chips -= actualRaise;
         newPlayersData[userNickname!].currentRoundBet += actualRaise;
@@ -366,8 +373,13 @@ const Poker: React.FC = () => {
   };
 
   const handleRebuy = async () => {
-    if (!userNickname || (myData?.chips || 0) > 0) return;
-    await safeUpdate({ [`players/${userNickname}/chips`]: STARTING_CHIPS });
+    if (!userNickname || (myData?.chips || 0) > 0 || advancingRef.current) return;
+    advancingRef.current = true;
+    try {
+      await safeUpdate({ [`players/${userNickname}/chips`]: STARTING_CHIPS });
+    } finally {
+      advancingRef.current = false;
+    }
   };
 
   if (phase === 'waiting') {

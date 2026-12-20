@@ -10,6 +10,7 @@ import { LeaveConfirmModal, NeonCard, GiantButton } from '@/components/ui';
 import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
 import { completeGameRound } from '@/store/gameOutcome';
+import { isSharedWinner } from '@/utils/scoring';
 import DrawingWaitingPhase from './DrawingWaitingPhase';
 import DrawingGuessingPhase from './DrawingGuessingPhase';
 import DrawingPlayingPhase from './DrawingPlayingPhase';
@@ -91,11 +92,10 @@ const Drawing: React.FC = () => {
   const { timeLeft } = useGameTimer(timerEnd, handleTimerExpire);
   useTurnNotification(isDrawer, phase);
 
-  const topScoreEntry = Object.entries(scores).sort((a: any, b: any) => b[1] - a[1])[0];
   usePersonalOutcome({
     gameId: 'drawing',
     isFinished: phase === 'finished',
-    didWin: Boolean(topScoreEntry && topScoreEntry[0] === userNickname && (topScoreEntry[1] as number) > 0),
+    didWin: isSharedWinner(scores, userNickname),
     roundKey: round,
   });
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { RotateCcw } from 'lucide-react';
+import { TimerDisplay } from '@/components/game-ui';
 import { LeaveConfirmModal } from '@/components/ui';
 import { GiantButton } from '@/components/ui';
 
@@ -90,6 +91,7 @@ interface PlayingPhaseProps {
   category: string;
   timeLeft: number;
   bombTime: number;
+  mysteryFuse?: boolean;
   exploding: boolean;
   isMyTurn: boolean;
   activePlayer: string;
@@ -113,6 +115,7 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
   category,
   timeLeft,
   bombTime,
+  mysteryFuse = true,
   exploding,
   isMyTurn,
   activePlayer,
@@ -140,9 +143,13 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
           </div>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-black text-amber-400 bg-amber-500/15 border border-amber-500/40 px-3 py-1.5 rounded-xl animate-pulse">
-            💣 ชนวนลับ
-          </span>
+          {mysteryFuse ? (
+            <span className="text-[11px] font-black text-amber-400 bg-amber-500/15 border border-amber-500/40 px-3 py-1.5 rounded-xl animate-pulse">
+              💣 ชนวนลับ
+            </span>
+          ) : (
+            <TimerDisplay timeLeft={timeLeft} />
+          )}
         </div>
       </div>
 
