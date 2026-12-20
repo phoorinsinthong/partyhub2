@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Skull, Users } from 'lucide-react';
 import { useGame } from '@/contexts/GameContext';
+import { roomStore } from '@/store';
 import { useWerewolf } from './WerewolfContext';
 import { NeonCard } from '@/components/ui';
 import { GiantButton } from '@/components/ui';
@@ -171,7 +172,7 @@ export const WerewolfSetupPhase: React.FC = () => {
               <button
                 key={preset.label}
                 type="button"
-                onClick={() => updateRoom({ 'gameData/wwData/deckCounts': preset.deck })}
+                onClick={() => roomId && roomStore.adapter.set(`rooms/${roomId}/gameData/wwData/deckCounts`, preset.deck)}
                 className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold active:scale-95 transition-all"
               >
                 ✨ {preset.label}

@@ -218,13 +218,14 @@ const MathRace = () => {
   useEffect(() => {
     if (!isHost || phase !== 'playing') return;
     const onlinePlayers = players.filter((n) => roomData?.players?.[n]?.online !== false);
-    const onlineAnsweredCount = onlinePlayers.filter((n) => Boolean(currentAnswers[n])).length;
+    const qAnswers = answers[currentQuestion] || {};
+    const onlineAnsweredCount = onlinePlayers.filter((n) => Boolean(qAnswers[n])).length;
     if (onlinePlayers.length === 0 || onlineAnsweredCount < onlinePlayers.length) return;
     const tId = setTimeout(() => {
       safeUpdate(`rooms/${roomId}/gameData`, { phase: 'results', timerEnd: null });
     }, 0);
     return () => clearTimeout(tId);
-  }, [isHost, phase, currentAnswers, players, roomData, roomId, safeUpdate]);
+  }, [isHost, phase, answers, currentQuestion, players, roomData, roomId, safeUpdate]);
 
   if (!roomData) return null;
 

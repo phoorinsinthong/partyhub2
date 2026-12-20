@@ -120,13 +120,13 @@ const PokDeng: React.FC = () => {
     );
   };
 
-  const startGame = async (overrideBet?: number) => {
+  const startGame = async (overrideBet?: number | unknown) => {
     if (!isHost) return;
     await runAdvance(async () => {
       const newDeck = shuffleDeck(createDeck());
       const playersInit: Record<string, any> = {};
       const startChips = gameData.settings?.startingChips || localSettings.startingChips || 1000;
-      const baseBet = overrideBet ?? localSettings.betAmount ?? 50;
+      const baseBet = typeof overrideBet === 'number' ? overrideBet : (localSettings.betAmount ?? 50);
 
       playerNames.forEach((name) => {
         const c1 = newDeck.pop()!;

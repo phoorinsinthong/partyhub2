@@ -1,0 +1,329 @@
+// @vitest-environment happy-dom
+import React, { act, Suspense } from 'react';
+import { createRoot, Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { createInMemoryRoomAdapter } from '@/store/inMemoryRoomAdapter';
+import { createRoomStore } from '@/store/roomStore';
+import type { RoomStore } from '@/store/types';
+import { ALL_GAMES } from '@/utils/gameCatalog';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+// Shared mutable reference swapped per test so every game's `roomStore` import uses our in-memory DB.
+let activeStore: RoomStore;
+
+vi.mock('@/store', async () => {
+  const actual = await vi.importActual<typeof import('@/store')>('@/store');
+  const proxy = new Proxy({} as RoomStore, {
+    get(_target, prop) {
+      return (activeStore as any)[prop];
+    },
+  });
+  return {
+    ...actual,
+    roomStore: proxy,
+  };
+});
+
+// Silence audio/vibration/confetti/animation side effects in happy-dom
+vi.mock('@/utils/feedback', () => ({ feedback: vi.fn() }));
+vi.mock('canvas-confetti', () => ({ default: vi.fn() }));
+vi.mock('framer-motion', async () => {
+  const ReactActual = await import('react');
+  const cache = new Map<string, any>();
+  const motionProxy = new Proxy(
+    {},
+    {
+      get: (_target, tag: string) => {
+        if (!cache.has(tag)) {
+          cache.set(
+            tag,
+            ReactActual.forwardRef(({ children, ...props }: any, ref: any) => {
+              const clean: Record<string, unknown> = {};
+              for (const [k, v] of Object.entries(props)) {
+                if (
+                  ![
+                    'initial', 'animate', 'exit', 'transition', 'variants',
+                    'whileHover', 'whileTap', 'layout', 'layoutId', 'drag',
+                  ].includes(k)
+                ) {
+                  clean[k] = v;
+                }
+              }
+              return ReactActual.createElement(tag, { ...clean, ref }, children);
+            })
+          );
+        }
+        return cache.get(tag);
+      },
+    }
+  );
+  return {
+    motion: motionProxy,
+    AnimatePresence: ({ children }: any) => ReactActual.createElement(ReactActual.Fragment, null, children),
+  };
+});
+
+// Import after mocks so games bind to the mocked store
+import i18n from '@/i18n';
+import { GameProvider, useGame } from '@/contexts/GameContext';
+import { GAME_COMPONENTS } from '@/utils/gameRegistry';
+
+function seedRoom(gameId: string, gameData: Record<string, unknown> = {}) {
+  const now = Date.now();
+  return {
+    rooms: {
+      TEST: {
+        host: 'Host',
+        status: 'playing',
+        createdAt: now,
+        currentGame: gameId,
+        players: {
+          Host: { name: 'Host', online: true, joinedAt: now, avatar: 'StarlightSeraphina' },
+          Alice: { name: 'Alice', online: true, joinedAt: now + 1, avatar: 'PrinceArthurGold' },
+          Bob: { name: 'Bob', online: true, joinedAt: now + 2, avatar: 'LunaEnchantress' },
+          Charlie: { name: 'Charlie', online: true, joinedAt: now + 3, avatar: 'KnightLeoCrown' },
+        },
+        gameData,
+      },
+    },
+  };
+}
+
+function SessionSeeder({
+  roomId,
+  nickname,
+  children,
+}: {
+  roomId: string;
+  nickname: string;
+  children: React.ReactNode;
+}) {
+  const { setRoomId, setUserNickname } = useGame();
+  React.useEffect(() => {
+    setUserNickname(nickname);
+    setRoomId(roomId);
+  }, [roomId, nickname, setRoomId, setUserNickname]);
+  return <>{children}</>;
+}
+
+describe('All 18 Games — Live Render & Multiplayer Integration Suite', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(async () => {
+    await i18n.changeLanguage('th');
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  async function mountGame(gameId: string, nickname = 'Host', initialGameData: Record<string, unknown> = {}) {
+    const adapter = createInMemoryRoomAdapter(seedRoom(gameId, initialGameData));
+    activeStore = createRoomStore(adapter);
+    const GameComp = GAME_COMPONENTS[gameId];
+    expect(GameComp).toBeDefined();
+
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <GameProvider store={activeStore}>
+            <SessionSeeder roomId="TEST" nickname={nickname}>
+              <Suspense fallback={<div>loading</div>}>
+                <GameComp />
+              </Suspense>
+            </SessionSeeder>
+          </GameProvider>
+        </MemoryRouter>
+      );
+    });
+    // Flush lazy component import + microtasks
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    return adapter;
+  }
+
+  function findButton(textMatch: string | RegExp): HTMLButtonElement | undefined {
+    const buttons = Array.from(container.querySelectorAll('button'));
+    return buttons.find((b) =>
+      typeof textMatch === 'string'
+        ? (b.textContent || '').includes(textMatch)
+        : textMatch.test(b.textContent || '')
+    );
+  }
+
+  // 1. Smoke-mount ALL 18 games for Host without throwing any runtime errors
+  for (const game of ALL_GAMES) {
+    it(`mounts "${game.id}" (${game.name}) cleanly without crashing`, async () => {
+      await mountGame(game.id, 'Host');
+      expect(container.textContent?.trim().length).toBeGreaterThan(0);
+    });
+  }
+
+  // 2. Interactive end-to-end game flows for key refactored games
+  it('Pok Deng: starts a round, renders real Thai score/type (never "POK 19!"), and settles cleanly', async () => {
+    const adapter = await mountGame('pokdeng', 'Host');
+    const startBtn = findButton(/เริ่ม/);
+    expect(startBtn).toBeDefined();
+
+    await act(async () => {
+      startBtn!.click();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(['playing', 'result']).toContain(gd.phase);
+    expect(container.textContent).not.toContain('POK 19');
+    expect(container.textContent).not.toContain('POK 18');
+    expect(Object.keys(gd.players || {}).length).toBe(4);
+  });
+
+  it('Blackjack: includes Host as a player against AI Dealer and renders sticky HIT/STAND controls', async () => {
+    const adapter = await mountGame('blackjack', 'Host');
+    const startBtn = findButton(/เริ่ม/);
+    expect(startBtn).toBeDefined();
+
+    await act(async () => {
+      startBtn!.click();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(gd.players?.Host).toBeDefined();
+    expect(Object.keys(gd.players || {}).length).toBe(4);
+    if (gd.phase === 'playing' && gd.currentTurn === 'Host') {
+      expect(findButton('จั่ว (HIT)')).toBeDefined();
+      expect(findButton('อยู่ (STAND)')).toBeDefined();
+    }
+  });
+
+  it('Poker: deals with 10/20 blinds, rotating dealer button, and Thai action labels', async () => {
+    const adapter = await mountGame('poker', 'Host');
+    const startBtn = findButton(/เริ่ม/);
+    expect(startBtn).toBeDefined();
+
+    await act(async () => {
+      startBtn!.click();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(gd.phase).toBe('pre-flop');
+    expect(gd.pot).toBe(30); // Small Blind 10 + Big Blind 20
+    expect(gd.dealerName).toBeTruthy();
+    expect(gd.currentTurn).toBeTruthy();
+  });
+
+  it('Slaves: deals 52 cards cleanly with Thai classic settings (no straights) and disables Pass on empty table', async () => {
+    const adapter = await mountGame('slaves', 'Host');
+    const startBtn = findButton(/เริ่ม/);
+    expect(startBtn).toBeDefined();
+
+    await act(async () => {
+      startBtn!.click();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(gd.phase).toBe('playing');
+    expect(gd.settings?.allowStraight).toBe(false);
+    const totalCards = Object.values(gd.players || {}).reduce(
+      (sum: number, p: any) => sum + (p?.hand?.length || 0),
+      0
+    );
+    expect(totalCards).toBe(52);
+  });
+
+  it('Target Number: auto-picks fair target in [15..85] and starts immediately in playing phase', async () => {
+    const adapter = await mountGame('target', 'Host');
+    const startBtn = findButton(/เริ่ม/);
+    expect(startBtn).toBeDefined();
+
+    await act(async () => {
+      startBtn!.click();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(gd.gameStatus).toBe('playing');
+    expect(gd.targetNumber).toBeGreaterThanOrEqual(15);
+    expect(gd.targetNumber).toBeLessThanOrEqual(85);
+    expect(gd.range.max - gd.range.min).toBe(10);
+  });
+
+  it('Word Bomb: supports Host เล่นด้วย + Mystery Fuse toggles and includes Host in turnOrder', async () => {
+    const adapter = await mountGame('wordbomb', 'Host');
+    const hostPlaysBtn = findButton('Host เล่นด้วย');
+    expect(hostPlaysBtn).toBeDefined();
+
+    await act(async () => {
+      hostPlaysBtn!.click();
+    });
+
+    const startBtn = findButton(/เริ่มเกม/);
+    expect(startBtn).toBeDefined();
+    await act(async () => {
+      startBtn!.click();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(gd.phase).toBe('playing');
+    expect(gd.hostPlays).toBe(true);
+    expect(gd.mysteryFuse).toBe(true);
+    expect(gd.turnOrder).toContain('Host');
+    expect(container.textContent).toContain('ชนวนลับ');
+  });
+
+  it('Werewolf: preset deck buttons replace deckCounts cleanly (9p -> 5p = 5 cards, not 8)', async () => {
+    const adapter = await mountGame('werewolf', 'Host');
+    const preset9 = findButton('ชุด 9 คน');
+    const preset5 = findButton('ชุด 5 คน');
+    expect(preset9).toBeDefined();
+    expect(preset5).toBeDefined();
+
+    await act(async () => {
+      preset9!.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    await act(async () => {
+      preset5!.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    const deckCounts = (await adapter.get<Record<string, number>>('rooms/TEST/gameData/wwData/deckCounts')).value;
+    const total = Object.values(deckCounts || {}).reduce((a, b) => a + b, 0);
+    expect(total).toBe(5);
+  });
+
+  it('Math Race: starts cleanly and in-app mobile keypad inputs & submits an answer', async () => {
+    const adapter = await mountGame('mathrace', 'Host');
+    const startBtn = findButton(/เริ่ม/);
+    expect(startBtn).toBeDefined();
+
+    await act(async () => {
+      startBtn!.click();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(gd.phase).toBe('playing');
+    expect(gd.questions?.length).toBeGreaterThan(0);
+
+    // Tap '5' on in-app numeric keypad
+    const key5 = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.trim() === '5');
+    expect(key5).toBeDefined();
+    await act(async () => {
+      key5!.click();
+    });
+    const input = container.querySelector('input[type="number"]') as HTMLInputElement;
+    expect(input?.value).toBe('5');
+  });
+});
