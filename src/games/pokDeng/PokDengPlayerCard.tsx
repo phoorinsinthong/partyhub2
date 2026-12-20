@@ -1,5 +1,5 @@
 import React from 'react';
-import { NeonCard } from '@/components/ui';
+import { NeonCard, PlayerAvatar } from '@/components/ui';
 import { SwipeableHand } from '@/components/ui/SwipeableHand';
 import { calculatePokDeng } from '@/utils/cards';
 
@@ -10,6 +10,7 @@ interface Props {
   hostName: string;
   phase: string;
   avatar?: string;
+  avatarColor?: string;
   drawCard: (playerName: string) => void;
   setStand: (playerName: string) => void;
 }
@@ -21,6 +22,7 @@ export const PokDengPlayerCard: React.FC<Props> = ({
   hostName,
   phase,
   avatar,
+  avatarColor,
   drawCard,
   setStand,
 }) => {
@@ -29,6 +31,12 @@ export const PokDengPlayerCard: React.FC<Props> = ({
   const stats = calculatePokDeng(data.hand);
   const isStanding = data.status === 'stand';
   const showCards = isMe || phase === 'result' || (phase === 'dealer_action' && isDealer);
+
+  const handLabel = stats.isPok
+    ? `ป๊อก ${stats.score}!`
+    : stats.type !== 'Normal'
+      ? stats.type
+      : `${stats.score} แต้ม`;
 
   return (
     <NeonCard
@@ -39,56 +47,53 @@ export const PokDengPlayerCard: React.FC<Props> = ({
     >
       <div className="flex-between mb-4">
         <div className="flex items-center gap-3">
-          <div
-            className={`w-10 h-10 rounded-xl flex-center text-lg shadow-sm border ${
-              isDealer ? 'bg-amber-500/20 border-amber-500/50' : 'bg-slate-800 border-slate-700'
-            }`}
-          >
-            {isDealer ? '🏦' : avatar || '👤'}
-          </div>
+          <PlayerAvatar
+            seed={avatar}
+            gradient={avatarColor}
+            name={name}
+            size="sm"
+            ring={isDealer ? 'gold' : 'lavender'}
+          />
           <div className="flex flex-col">
             <span className={`font-bold text-[13px] ${isMe ? 'text-emerald-400' : 'text-slate-300'}`}>
               {name}{' '}
-              {isDealer ? (
+              {isDealer && (
                 <span className="text-[10px] text-amber-500 ml-1 uppercase tracking-widest">(เจ้ามือ)</span>
-              ) : (
-                ''
               )}
             </span>
-            <span className="text-[11px] font-black text-amber-500">{data.chips} 🪙</span>
+            <span className="text-[11px] font-black text-amber-500">
+              {data.chips} 🪙 {!isDealer && data.bet > 0 ? `• ลง ${data.bet}` : ''}
+            </span>
           </div>
         </div>
-        {phase === 'result' && (
+
+        {(phase === 'result' || showCards) && (
           <div className="text-right flex flex-col">
-            {data.isPok && (
-              <span className="text-[10px] font-black text-red-500 uppercase tracking-widest drop-shadow-[0_0_5px_rgba(239,68,68,0.5)]">
-                POK {stats.weight}!
-              </span>
-            )}
-            <span className={`text-lg font-black ${stats.weight >= 8 ? 'text-red-500' : 'text-slate-200'}`}>
-              {stats.weight} แต้ม{' '}
-              {stats.deng > 1 ? <span className="text-amber-500 text-sm">{stats.deng} เด้ง</span> : ''}
+            <span className={`text-base font-black ${stats.isPok || stats.type !== 'Normal' ? 'text-amber-400' : 'text-slate-200'}`}>
+              {handLabel}{' '}
+              {stats.deng > 1 && <span className="text-emerald-400 text-xs">{stats.deng} เด้ง</span>}
             </span>
-            {data.lastResult !== undefined && (
+            {phase === 'result' && typeof data.lastResult === 'number' && (
               <span
                 className={`text-[12px] font-black ${
-                  data.lastResult > 0 ? 'text-emerald-400' : data.lastResult < 0 ? 'text-red-500' : 'text-slate-500'
+                  data.lastResult > 0 ? 'text-emerald-400' : data.lastResult < 0 ? 'text-red-400' : 'text-slate-400'
                 }`}
               >
-                {data.lastResult > 0 ? `+${data.lastResult}` : data.lastResult}
+                {data.lastResult > 0 ? `+${data.lastResult}` : data.lastResult === 0 ? 'เจ๊า (0)' : data.lastResult}
               </span>
             )}
           </div>
         )}
-        {phase === 'playing' && !isDealer && (
+
+        {phase === 'playing' && !isDealer && !showCards && (
           <span
             className={`text-[10px] font-black px-2 py-1 rounded-lg uppercase tracking-widest border ${
               isStanding
-                ? 'bg-slate-800/50 text-slate-500 border-slate-700'
-                : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/50 animate-pulse shadow-[0_0_10px_rgba(16,185,129,0.3)]'
+                ? 'bg-slate-800/50 text-slate-400 border-slate-700'
+                : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/50 animate-pulse'
             }`}
           >
-            {isStanding ? 'READY' : 'PLAYING'}
+            {isStanding ? 'อยู่แล้ว' : 'กำลังคิด'}
           </span>
         )}
       </div>
@@ -104,25 +109,26 @@ export const PokDengPlayerCard: React.FC<Props> = ({
         </div>
       </div>
 
-      <div className="flex justify-center mt-2 relative z-20">
+      <div className="flex justify-center gap-2 mt-3 relative z-20">
         {data.hand.length < 3 && isMe && phase === 'playing' && !data.isPok && !isDealer && !isStanding && (
           <button
+            type="button"
             onClick={() => drawCard(name)}
-            className="flex items-center gap-2 px-4 py-2 bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 rounded-xl font-black uppercase tracking-widest text-xs shadow-[0_0_15px_rgba(16,185,129,0.3)] active:scale-95 transition-all"
+            className="flex-1 flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 rounded-xl font-black text-xs shadow-[0_0_15px_rgba(16,185,129,0.25)] active:scale-95 transition-all"
           >
-            <span className="text-lg leading-none">+</span> จั่วเพิ่ม
+            <span className="text-lg leading-none">+</span> จั่วเพิ่ม (ใบที่ 3)
+          </button>
+        )}
+        {isMe && phase === 'playing' && !isStanding && !data.isPok && !isDealer && (
+          <button
+            type="button"
+            onClick={() => setStand(name)}
+            className="flex-1 min-h-[44px] py-2.5 text-xs font-black border border-slate-700 bg-slate-800 text-slate-300 rounded-xl active:scale-95 transition-all"
+          >
+            ไม่จั่ว (อยู่)
           </button>
         )}
       </div>
-
-      {isMe && phase === 'playing' && !isStanding && !data.isPok && !isDealer && (
-        <button
-          onClick={() => setStand(name)}
-          className="w-full mt-4 py-3 text-[12px] font-black uppercase tracking-widest border border-slate-700 bg-slate-800 text-slate-400 rounded-xl active:scale-95 transition-all"
-        >
-          ไม่จั่ว (อยู่)
-        </button>
-      )}
     </NeonCard>
   );
 };

@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useGameLeave, useGameUpdate, useActionGuard } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
 import { completeGameRound } from '@/store/gameOutcome';
-import { createDeck, shuffleDeck, calculatePokDeng } from '@/utils/cards';
+import { createDeck, shuffleDeck, calculatePokDeng, comparePokDengHands } from '@/utils/cards';
 import { LeaveConfirmModal, GiantButton } from '@/components/ui';
 import { WaitingPhase } from './WaitingPhase';
 import { PokDengPlayerCard } from './PokDengPlayerCard';
+
+const BET_PRESETS = [50, 100, 200];
 
 const PokDeng: React.FC = () => {
   const { roomId, roomData, userNickname, isHost } = useGame();
@@ -14,17 +16,74 @@ const PokDeng: React.FC = () => {
   const { confirmLeave, cancelLeave, showConfirm, requestLeave } = useGameLeave(roomId, userNickname || '');
 
   const [showSettings, setShowSettings] = useState(false);
-  const [localSettings, setLocalSettings] = useState({ startingChips: 1000 });
+  const [localSettings, setLocalSettings] = useState({ startingChips: 1000, betAmount: 50 });
   const gameData = roomData?.gameData || {};
   const { runGuarded: runAdvance } = useActionGuard(gameData.phase);
 
-  if (!roomData) return null;
-
-  // Derived variables
+  // Derived variables (computed before hooks so hooks never run conditionally)
   const phase = gameData.phase || 'waiting'; // waiting, playing, dealer_action, result
-  const deck = gameData.deck || [];
   const playersData = gameData.players || {};
   const playerNames = Object.keys(roomData?.players || {});
+  const dealerName = roomData?.host || '';
+
+  const settlePokDengRound = useCallback(
+    async (currentPlayersData: Record<string, any>, extraUpdates: Record<string, any> = {}) => {
+      if (!roomId) return;
+      const dealer = currentPlayersData[dealerName];
+      if (!dealer?.hand) return;
+      const dStats = calculatePokDeng(dealer.hand);
+
+      const updates: Record<string, any> = {
+        ...extraUpdates,
+        phase: 'result',
+        roundSettled: true,
+      };
+      const winners: string[] = [];
+      let dealerDelta = 0;
+
+      Object.entries(currentPlayersData).forEach(([name, p]: [string, any]) => {
+        if (name === dealerName) return;
+        const pStats = calculatePokDeng(p.hand);
+        const outcome = comparePokDengHands(p.hand, dealer.hand);
+        let winAmount = 0;
+
+        if (outcome === 'win') {
+          winAmount = p.bet * pStats.deng;
+          winners.push(name);
+        } else if (outcome === 'lose') {
+          winAmount = -(p.bet * dStats.deng);
+          winners.push(dealerName);
+        }
+
+        const currentChips = typeof p.chips === 'number' ? p.chips : 1000;
+        updates[`players/${name}/chips`] = Math.max(0, currentChips + winAmount);
+        updates[`players/${name}/lastResult`] = winAmount;
+        dealerDelta -= winAmount;
+      });
+
+      const dealerChips = typeof dealer.chips === 'number' ? dealer.chips : 1000;
+      updates[`players/${dealerName}/chips`] = Math.max(0, dealerChips + dealerDelta);
+      updates[`players/${dealerName}/lastResult`] = dealerDelta;
+
+      const uniqueWinners = [...new Set(winners)];
+      await completeGameRound(roomStore, roomId, 'pokdeng', updates, uniqueWinners);
+    },
+    [roomId, dealerName]
+  );
+
+  // Auto-advance from 'playing' to 'dealer_action' once every non-dealer player stands.
+  useEffect(() => {
+    if (!isHost || phase !== 'playing' || !roomId) return;
+    const nonDealers = Object.entries(playersData).filter(([name]) => name !== dealerName);
+    if (nonDealers.length === 0) return;
+    const allStanding = nonDealers.every(([, p]: [string, any]) => p?.status === 'stand' || p?.isPok);
+    if (!allStanding) return;
+    void runAdvance(async () => {
+      await safeUpdate({ phase: 'dealer_action' });
+    });
+  }, [isHost, phase, roomId, playersData, dealerName, runAdvance, safeUpdate]);
+
+  if (!roomData) return null;
 
   const renderErrorToast = () => {
     if (!errorMsg) return null;
@@ -40,37 +99,49 @@ const PokDeng: React.FC = () => {
     );
   };
 
-  const startGame = async () => {
+  const startGame = async (overrideBet?: number) => {
     if (!isHost) return;
     const newDeck = shuffleDeck(createDeck());
     const playersInit: Record<string, any> = {};
     const startChips = gameData.settings?.startingChips || localSettings.startingChips || 1000;
+    const baseBet = overrideBet ?? localSettings.betAmount ?? 50;
 
     playerNames.forEach((name) => {
-      const c1 = newDeck.pop();
-      const c2 = newDeck.pop();
+      const c1 = newDeck.pop()!;
+      const c2 = newDeck.pop()!;
+      const existingChips = typeof playersData[name]?.chips === 'number' ? playersData[name].chips : startChips;
+      const effectiveBet = name === roomData.host ? 0 : Math.min(baseBet, Math.max(0, existingChips));
+      const stats = calculatePokDeng([c1, c2]);
+
       playersInit[name] = {
         hand: [c1, c2],
-        status: 'playing', // playing, stand, draw
-        // Keep existing chips across rounds — but only when truly set, since
-        // `|| startChips` would re-endow a player who hit exactly 0.
-        chips: typeof playersData[name]?.chips === 'number' ? playersData[name].chips : startChips,
-        bet: name === roomData.host ? 0 : 50, // Dealer doesn't bet against himself
-        isPok: false,
+        status: stats.isPok ? 'stand' : 'playing',
+        chips: existingChips,
+        bet: effectiveBet,
+        isPok: stats.isPok,
+        lastResult: null,
       };
-
-      const stats = calculatePokDeng([c1, c2]);
-      if (stats.weight >= 8) {
-        playersInit[name].isPok = true;
-        playersInit[name].status = 'stand'; // Pok forces stand
-      }
     });
+
+    const dealerHasPok = !!playersInit[roomData.host]?.isPok;
+    if (dealerHasPok) {
+      // Dealer Pok ends the round immediately (Thai standard, ADR-0002).
+      await safeUpdate({
+        phase: 'dealer_action',
+        deck: newDeck,
+        players: playersInit,
+        settings: { ...localSettings, betAmount: baseBet },
+        roundSettled: false,
+      });
+      await settlePokDengRound(playersInit);
+      return;
+    }
 
     await safeUpdate({
       phase: 'playing',
       deck: newDeck,
       players: playersInit,
-      settings: localSettings,
+      settings: { ...localSettings, betAmount: baseBet },
       roundSettled: false,
     });
   };
@@ -106,45 +177,7 @@ const PokDeng: React.FC = () => {
         await safeUpdate({ phase: 'dealer_action' });
       } else if (phase === 'dealer_action') {
         if (gameData.roundSettled) return;
-        const dealerName = roomData.host;
-        const dealer = playersData[dealerName];
-        if (!dealer?.hand) return;
-        const dStats = calculatePokDeng(dealer.hand);
-
-        const updates: Record<string, any> = { phase: 'result', roundSettled: true };
-        const winners: string[] = [];
-
-        Object.entries(playersData).forEach(([name, p]: [string, any]) => {
-          if (name === dealerName) return;
-
-          const pStats = calculatePokDeng(p.hand);
-          let winAmount = 0;
-
-          if (pStats.weight > dStats.weight) {
-            winAmount = p.bet * pStats.deng;
-            winners.push(name);
-          } else if (pStats.weight < dStats.weight) {
-            winAmount = -(p.bet * dStats.deng);
-            winners.push(dealerName);
-          } else if (pStats.deng > dStats.deng) {
-            winAmount = p.bet * pStats.deng;
-            winners.push(name);
-          } else if (pStats.deng < dStats.deng) {
-            winAmount = -(p.bet * dStats.deng);
-            winners.push(dealerName);
-          }
-
-          updates[`players/${name}/chips`] = (typeof p.chips === 'number' ? p.chips : 1000) + winAmount;
-          updates[`players/${name}/lastResult`] = winAmount;
-
-          const hostCurrent =
-            updates[`players/${dealerName}/chips`] !== undefined
-              ? updates[`players/${dealerName}/chips`]
-              : (typeof dealer?.chips === 'number' ? dealer.chips : 1000);
-          updates[`players/${dealerName}/chips`] = hostCurrent - winAmount;
-        });
-
-        await completeGameRound(roomStore, roomId, 'pokdeng', updates, winners);
+        await settlePokDengRound(playersData);
       }
     });
   };
@@ -200,6 +233,7 @@ const PokDeng: React.FC = () => {
             hostName={roomData.host}
             phase={phase}
             avatar={roomData.players[name]?.avatar}
+            avatarColor={roomData.players[name]?.avatarColor}
             drawCard={drawCard}
             setStand={setStand}
           />
@@ -224,7 +258,7 @@ const PokDeng: React.FC = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => drawCard(userNickname!)}
-                disabled={(playersData[userNickname!]?.hand?.length ?? 0) >= 3}
+                disabled={(playersData[userNickname!]?.hand?.length ?? 0) >= 3 || !!playersData[userNickname!]?.isPok}
                 className="flex-1 py-4 text-[12px] font-black uppercase tracking-widest bg-slate-800 text-slate-300 rounded-xl border border-slate-700 active:scale-95 transition-all disabled:opacity-50 disabled:grayscale"
               >
                 จั่วไพ่
@@ -239,16 +273,35 @@ const PokDeng: React.FC = () => {
           </div>
         )}
         {isHost && phase === 'result' && (
-          <div className="flex gap-3 bg-slate-900 p-4 rounded-3xl border border-slate-800 shadow-[0_-10px_30px_rgba(0,0,0,0.8)]">
-            <GiantButton color="amber" onClick={startGame} className="flex-1">
-              เล่นรอบใหม่
-            </GiantButton>
-            <button
-              onClick={handleBackToLobby}
-              className="flex-1 py-3 text-[12px] font-black uppercase tracking-widest border border-slate-700 bg-slate-800 text-slate-400 rounded-2xl active:scale-95 transition-all"
-            >
-              กลับ Lobby
-            </button>
+          <div className="flex flex-col gap-2.5 bg-slate-900 p-4 rounded-3xl border border-slate-800 shadow-[0_-10px_30px_rgba(0,0,0,0.8)]">
+            <div className="flex items-center justify-center gap-2">
+              <span className="text-[11px] font-bold text-slate-400">เดิมพันรอบถัดไป:</span>
+              {BET_PRESETS.map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() => setLocalSettings((s) => ({ ...s, betAmount: amt }))}
+                  className={`px-3 py-1 rounded-full text-[11px] font-black border transition-all ${
+                    localSettings.betAmount === amt
+                      ? 'bg-amber-500 text-slate-950 border-amber-400'
+                      : 'bg-slate-800 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  {amt} 🪙
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-3">
+              <GiantButton color="amber" onClick={() => startGame()} className="flex-1">
+                เล่นรอบใหม่
+              </GiantButton>
+              <button
+                onClick={handleBackToLobby}
+                className="flex-1 py-3 text-[12px] font-black uppercase tracking-widest border border-slate-700 bg-slate-800 text-slate-400 rounded-2xl active:scale-95 transition-all"
+              >
+                กลับ Lobby
+              </button>
+            </div>
           </div>
         )}
       </div>

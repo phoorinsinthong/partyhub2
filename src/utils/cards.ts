@@ -85,6 +85,20 @@ export function sortCardsSlaves(cards: Card[]): Card[] {
 
 // Calculate Blackjack score
 export function calculateBlackjackScore(hand: Card[]): number {
+  return evaluateBlackjackHand(hand).score;
+}
+
+export interface BlackjackHandEval {
+  score: number;
+  isSoft: boolean;
+  isBlackjack: boolean;
+  isBust: boolean;
+}
+
+export function evaluateBlackjackHand(hand: Card[]): BlackjackHandEval {
+  if (!hand || hand.length === 0) {
+    return { score: 0, isSoft: false, isBlackjack: false, isBust: false };
+  }
   let score = 0;
   let aces = 0;
 
@@ -99,29 +113,52 @@ export function calculateBlackjackScore(hand: Card[]): number {
     }
   }
 
-  // Adjust for Aces if busted
+  // Demote Aces from 11 to 1 while busted
   while (score > 21 && aces > 0) {
     score -= 10;
     aces -= 1;
   }
 
-  return score;
+  return {
+    score,
+    isSoft: aces > 0 && score <= 21,
+    isBlackjack: hand.length === 2 && score === 21,
+    isBust: score > 21,
+  };
 }
 
-// --- PokDeng Logic ---
-// Hand ranking follows the mainstream Thai order:
-//   เต้ง (straight flush) > ตอง > เซียน > เรียง (straight) > เรือง (flush) >
-//   ป๊อกเก้า > ป๊อกแปด > แต้ม.
-// Weight encodes that order; deng breaks remaining ties.
-export const calculatePokDeng = (cards: Card[]) => {
-  if (!cards || cards.length === 0) return { score: 0, deng: 1, type: 'Normal', weight: 0 };
+export type BlackjackOutcome = 'blackjack' | 'win' | 'lose' | 'push';
 
-  const valueOrder: Record<string, number> = {'A':1, '2':2, '3':3, '4':4, '5':5, '6':6, '7':7, '8':8, '9':9, '10':10, 'J':11, 'Q':12, 'K':13};
+export function compareBlackjackHands(playerHand: Card[], dealerHand: Card[]): BlackjackOutcome {
+  const player = evaluateBlackjackHand(playerHand);
+  const dealer = evaluateBlackjackHand(dealerHand);
+
+  if (player.isBust) return 'lose';
+  if (player.isBlackjack && dealer.isBlackjack) return 'push';
+  if (player.isBlackjack) return 'blackjack';
+  if (dealer.isBlackjack) return 'lose';
+  if (dealer.isBust) return 'win';
+  if (player.score > dealer.score) return 'win';
+  if (player.score < dealer.score) return 'lose';
+  return 'push';
+}
+
+// --- PokDeng Logic (Thai standard, see ADR-0002) ---
+// Order: Pok 9 > Pok 8 > Tong (ตอง) > Straight Flush (สเตรทฟลัช) >
+//        Straight (เรียง) > Sam Lueng (เซียน) > Normal points (0–9).
+// Three cards of the same suit (non-straight) = normal points x 3 เด้ง.
+// Equal weight = Push (เจ๊า); deng multiplies payout only, never breaks ties.
+export const calculatePokDeng = (cards: Card[]) => {
+  if (!cards || cards.length === 0) return { score: 0, deng: 1, type: 'Normal', weight: 0, isPok: false };
+
+  const valueOrder: Record<string, number> = {
+    'A': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, 'J': 11, 'Q': 12, 'K': 13,
+  };
 
   const getVal = (c: Card): number => {
     if (['10', 'J', 'Q', 'K'].includes(c.value)) return 0;
     if (c.value === 'A') return 1;
-    return parseInt(c.value);
+    return parseInt(c.value, 10);
   };
 
   const total = cards.reduce((sum: number, c: Card) => sum + getVal(c), 0);
@@ -129,7 +166,8 @@ export const calculatePokDeng = (cards: Card[]) => {
 
   let deng = 1;
   let type = 'Normal';
-  let weight = score; // Base weight; deng is used as tiebreaker when weights are equal
+  let weight = score;
+  let isPok = false;
 
   // 2 Cards
   if (cards.length === 2) {
@@ -138,50 +176,51 @@ export const calculatePokDeng = (cards: Card[]) => {
     if (isSameSuit || isSameVal) deng = 2;
 
     if (score >= 8) {
-      type = `Pok ${score}`;
-      weight = score === 9 ? 19 : 18; // Pok 9 = 19, Pok 8 = 18
+      type = `ป๊อก ${score}`;
+      weight = score === 9 ? 100 : 90;
+      isPok = true;
     }
   }
   // 3 Cards
   else if (cards.length === 3) {
     const isSameSuit = cards[0].suit === cards[1].suit && cards[1].suit === cards[2].suit;
     const isTong = cards[0].value === cards[1].value && cards[1].value === cards[2].value;
-    const isFace = ['J','Q','K'].includes(cards[0].value) && ['J','Q','K'].includes(cards[1].value) && ['J','Q','K'].includes(cards[2].value);
+    const isFace = ['J', 'Q', 'K'].includes(cards[0].value)
+      && ['J', 'Q', 'K'].includes(cards[1].value)
+      && ['J', 'Q', 'K'].includes(cards[2].value);
 
-    // Straight detection
     const sortedValues = cards.map(c => valueOrder[c.value]).sort((a, b) => a - b);
-
-    let isStraight = false;
-    // Check normal straight
-    if (sortedValues[0] + 1 === sortedValues[1] && sortedValues[1] + 1 === sortedValues[2]) {
-        isStraight = true;
-    }
-    // Check Q,K,A straight (12, 13, 1)
-    if (sortedValues[0] === 1 && sortedValues[1] === 12 && sortedValues[2] === 13) {
-        isStraight = true;
-    }
+    const isStraight =
+      (sortedValues[0] + 1 === sortedValues[1] && sortedValues[1] + 1 === sortedValues[2]) ||
+      (sortedValues[0] === 1 && sortedValues[1] === 12 && sortedValues[2] === 13);
 
     if (isTong) {
-      return { score, deng: 5, type: 'Tong (ตอง)', weight: 23 };
+      return { score, deng: 5, type: 'ตอง', weight: 80, isPok: false };
     }
     if (isStraight && isSameSuit) {
-      return { score, deng: 5, type: 'Straight Flush (เรียงสี)', weight: 24 };
-    }
-    if (isFace) {
-      return { score, deng: 3, type: 'Sam Lueng (เซียน)', weight: 22 };
+      return { score, deng: 5, type: 'สเตรทฟลัช', weight: 70, isPok: false };
     }
     if (isStraight) {
-      return { score, deng: 3, type: 'Straight (เรียง)', weight: 21 };
+      return { score, deng: 3, type: 'เรียง', weight: 60, isPok: false };
+    }
+    if (isFace) {
+      return { score, deng: 3, type: 'เซียน (สามเหลือง)', weight: 50, isPok: false };
     }
     if (isSameSuit) {
-      // Three of one suit is a proper เรือง hand — it used to fall through as
-      // mere deng decoration, letting any ป๊อก beat it.
-      return { score, deng: 5, type: 'Flush (เรือง)', weight: 20 };
+      deng = 3;
     }
   }
 
-  return { score, deng, type, weight };
+  return { score, deng, type, weight, isPok };
 };
+
+export function comparePokDengHands(playerCards: Card[], dealerCards: Card[]): 'win' | 'lose' | 'push' {
+  const player = calculatePokDeng(playerCards);
+  const dealer = calculatePokDeng(dealerCards);
+  if (player.weight > dealer.weight) return 'win';
+  if (player.weight < dealer.weight) return 'lose';
+  return 'push';
+}
 
 // --- Slaves Logic ---
 export const analyzePlay = (cards: Card[]): PlayResult | null => {
@@ -199,19 +238,20 @@ export const analyzePlay = (cards: Card[]): PlayResult | null => {
   }
 
   if (cards.length >= 3) {
-    let isStraight = true;
-    for (let i = 0; i < sorted.length - 1; i++) {
+    // '2' (valueRank 13) is never part of a straight
+    const containsTwo = sorted.some(c => c.value === '2');
+    let isStraight = !containsTwo;
+    for (let i = 0; isStraight && i < sorted.length - 1; i++) {
       if (sorted[i].valueRank + 1 !== sorted[i + 1].valueRank) {
         isStraight = false;
-        break;
       }
     }
     const isFlush = sorted.every(c => c.suit === sorted[0].suit);
     if (isStraight) {
-      return { 
-        type: isFlush ? 'straight_flush' : 'straight', 
-        highestCard, 
-        count: cards.length 
+      return {
+        type: isFlush ? 'straight_flush' : 'straight',
+        highestCard,
+        count: cards.length,
       };
     }
   }
@@ -229,33 +269,12 @@ export const validatePlay = (selectedCards: Card[], table: TableState | null, se
 
   if (!table || table.cards.length === 0) return true;
 
-  const isBomb = play.type === 'quad' || play.type === 'straight_flush';
-  const tableIsBomb = table.type.type === 'quad' || table.type.type === 'straight_flush';
-
-  if (settings.enableBomb && isBomb) {
-    if (!tableIsBomb) {
-      // Bomb beats non-bomb only if same count (straight_flush must match table count)
-      if (play.type === 'quad') return true;
-      // straight_flush bomb must match table count
-      if (play.count !== table.type.count) return false;
-      return true;
-    }
-
-    if (play.type === 'straight_flush' && table.type.type === 'quad') {
-      if (play.count !== table.type.count) return false;
-      return true;
-    }
-    if (play.type === 'quad' && table.type.type === 'straight_flush') return false;
-
-    if (play.type === table.type.type) {
-        if (play.count !== table.type.count) return false;
-
-        if (play.highestCard.valueRank > table.highestCard.valueRank) return true;
-        if (play.highestCard.valueRank === table.highestCard.valueRank) {
-          return play.highestCard.suitRank > table.highestCard.suitRank;
-        }
-    }
-    return false;
+  // Classic Thai Slaves cuts (ADR-0002):
+  // - Triple (ตอง) cuts Single (ใบเดี่ยว)
+  // - Quad (โฟร์) cuts Pair (คู่)
+  if (settings.enableBomb) {
+    if (play.type === 'triple' && table.type.type === 'single') return true;
+    if (play.type === 'quad' && table.type.type === 'pair') return true;
   }
 
   if (play.count !== table.type.count || play.type !== table.type.type) {

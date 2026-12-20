@@ -62,7 +62,10 @@ export const evaluatePokerHand = (holeCards, communityCards) => {
   };
 
   if (straightFlushHigh) return { name: straightFlushHigh === 14 ? "Royal Flush" : "Straight Flush", score: calcScore(9, [straightFlushHigh]) };
-  if (isFour) return { name: "Four of a Kind", score: calcScore(8, [counts[0].value, counts[1].value]) };
+  if (isFour) {
+    const kicker = sortedCards.find(c => values[c.value] !== counts[0].value);
+    return { name: "Four of a Kind", score: calcScore(8, [counts[0].value, kicker ? values[kicker.value] : 0]) };
+  }
   if (isFullHouse) return { name: "Full House", score: calcScore(7, [counts[0].value, counts[1].value]) };
   if (isFlush) return { name: "Flush", score: calcScore(6, flushCards.slice(0, 5).map(c => values[c.value])) };
   if (straightHigh) return { name: "Straight", score: calcScore(5, [straightHigh]) };
@@ -81,4 +84,50 @@ export const evaluatePokerHand = (holeCards, communityCards) => {
   
   const kickers = sortedCards.slice(0, 5).map(c => values[c.value]);
   return { name: "High Card", score: calcScore(1, kickers) };
+};
+
+export interface SidePot {
+  amount: number;
+  eligiblePlayers: string[];
+}
+
+/**
+ * Splits total per-player hand contributions into main + side pots so a short-stack
+ * all-in player can only win up to their matched contribution from each opponent.
+ */
+export const calculateSidePots = (
+  contributions: Record<string, number>,
+  foldedPlayers: Set<string> | string[]
+): SidePot[] => {
+  const folded = foldedPlayers instanceof Set ? foldedPlayers : new Set(foldedPlayers);
+  const levels = [...new Set(Object.values(contributions).filter(v => v > 0))].sort((a, b) => a - b);
+  const pots: SidePot[] = [];
+  let prev = 0;
+
+  for (const level of levels) {
+    const slice = level - prev;
+    let amount = 0;
+    const eligible: string[] = [];
+
+    for (const [name, contrib] of Object.entries(contributions)) {
+      if (contrib >= level) {
+        amount += slice;
+        if (!folded.has(name)) eligible.push(name);
+      } else if (contrib > prev) {
+        amount += contrib - prev;
+      }
+    }
+
+    if (amount > 0 && eligible.length > 0) {
+      const last = pots[pots.length - 1];
+      if (last && last.eligiblePlayers.length === eligible.length && last.eligiblePlayers.every((p, i) => p === eligible[i])) {
+        last.amount += amount;
+      } else {
+        pots.push({ amount, eligiblePlayers: eligible });
+      }
+    }
+    prev = level;
+  }
+
+  return pots;
 };

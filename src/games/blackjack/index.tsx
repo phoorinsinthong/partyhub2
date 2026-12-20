@@ -4,8 +4,10 @@ import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
 import { useTranslation } from 'react-i18next';
 import { PlayingCard } from '@/components/ui';
-import { createDeck, shuffleDeck, calculateBlackjackScore } from '@/utils/cards';
-import { LeaveConfirmModal } from '@/components/ui';
+import { createDeck, shuffleDeck, calculateBlackjackScore, evaluateBlackjackHand, compareBlackjackHands } from '@/utils/cards';
+import { completeGameRound } from '@/store/gameOutcome';
+import { GiantButton, LeaveConfirmModal } from '@/components/ui';
+import { LogOut } from 'lucide-react';
 import { WaitingPhase } from './WaitingPhase';
 import { BlackjackPlayerCard } from './BlackjackPlayerCard';
 import { BlackjackResultModal } from './BlackjackResultModal';
@@ -33,33 +35,39 @@ const Blackjack: React.FC = () => {
     const playersInit: Record<string, any> = {};
     const dealerInit = { hand: [newDeck.pop(), newDeck.pop()] };
 
-    const activePlayers = playerNames.filter((name) => name !== roomData.host);
+    // Host plays alongside everyone against the AI Dealer!
+    const activePlayers = playerNames;
     activePlayers.forEach((name) => {
-      const hand = [newDeck.pop(), newDeck.pop()];
-      const score = calculateBlackjackScore(hand);
+      const hand = [newDeck.pop()!, newDeck.pop()!];
+      const evalHand = evaluateBlackjackHand(hand);
       playersInit[name] = {
         hand,
-        status: score === 21 ? 'stand' : 'playing', // playing, stand, bust
+        status: evalHand.isBlackjack ? 'stand' : 'playing',
       };
     });
 
     if (activePlayers.length === 0) {
-      setErrorMsg(t('blackjack.minPlayers') || 'ต้องมีผู้เล่นอื่นอย่างน้อย 1 คน');
+      setErrorMsg(t('blackjack.minPlayers') || 'ต้องมีผู้เล่นอย่างน้อย 1 คน');
       return;
     }
 
-    // Determine the first playing turn
-    let startingTurn = null;
+    const dealerEval = evaluateBlackjackHand(dealerInit.hand);
+    let startingTurn: string | null = null;
     let initialPhase = 'playing';
-    for (const name of activePlayers) {
-      if (playersInit[name].status === 'playing') {
-        startingTurn = name;
-        break;
-      }
-    }
 
-    if (!startingTurn) {
-      initialPhase = 'dealerTurn';
+    if (dealerEval.isBlackjack) {
+      // Dealer Natural Blackjack ends round immediately
+      initialPhase = 'result';
+    } else {
+      for (const name of activePlayers) {
+        if (playersInit[name].status === 'playing') {
+          startingTurn = name;
+          break;
+        }
+      }
+      if (!startingTurn) {
+        initialPhase = 'dealerTurn';
+      }
     }
 
     await safeUpdate({
@@ -174,20 +182,40 @@ const Blackjack: React.FC = () => {
       const currentHand = [...(dealer.hand || [])];
       const currentDeck = [...deck];
 
-      let score = calculateBlackjackScore(currentHand);
-      while (score < 17 && currentDeck.length > 0) {
-        const card = currentDeck.pop();
-        currentHand.push(card);
-        score = calculateBlackjackScore(currentHand);
+      // Skip dealer drawing if every player already busted!
+      const anyPlayerAlive = Object.values(playersData).some(
+        (p: any) => !evaluateBlackjackHand(p?.hand || []).isBust
+      );
+
+      if (anyPlayerAlive) {
+        let score = calculateBlackjackScore(currentHand);
+        while (score < 17 && currentDeck.length > 0) {
+          const card = currentDeck.pop();
+          currentHand.push(card);
+          score = calculateBlackjackScore(currentHand);
+        }
       }
 
-      await new Promise((r) => setTimeout(r, 1500));
+      await new Promise((r) => setTimeout(r, 1000));
 
-      await safeUpdate({
-        phase: 'result',
-        deck: currentDeck,
-        dealer: { hand: currentHand },
-      });
+      const winners = Object.entries(playersData)
+        .filter(([, p]: [string, any]) => {
+          const res = compareBlackjackHands(p?.hand || [], currentHand);
+          return res === 'win' || res === 'blackjack';
+        })
+        .map(([name]) => name);
+
+      await completeGameRound(
+        roomStore,
+        roomId || '',
+        'blackjack',
+        {
+          phase: 'result',
+          deck: currentDeck,
+          dealer: { hand: currentHand },
+        },
+        winners
+      );
       advancingRef.current = false;
     };
 
@@ -230,13 +258,31 @@ const Blackjack: React.FC = () => {
       {renderErrorToast()}
       {showConfirm && <LeaveConfirmModal onConfirm={confirmLeave} onCancel={cancelLeave} />}
 
+      {/* Top Bar */}
+      <div className="px-4 py-1 flex items-center justify-between">
+        <span className="text-xs font-black text-sky-400 uppercase tracking-widest">🃏 แบล็คแจ็ค</span>
+        <button
+          type="button"
+          onClick={requestLeave}
+          aria-label="ออกจากเกม"
+          className="inline-flex items-center gap-1 text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 rounded-xl active:scale-95 transition-all"
+        >
+          <LogOut size={13} /> ออก
+        </button>
+      </div>
+
       {/* Dealer Area */}
-      <div className="flex flex-col items-center gap-2 mb-8 mt-4">
+      <div className="flex flex-col items-center gap-2 mb-6 mt-2">
         <div className="flex items-center gap-2">
           <span className="text-[12px] font-black text-sky-400 uppercase tracking-widest bg-sky-500/10 border border-sky-500/30 px-3 py-1 rounded-lg shadow-[0_0_10px_rgba(56,189,248,0.2)]">
-            {t('blackjack.dealer') || 'DEALER'}
+            {t('blackjack.dealer') || 'เจ้ามือ (AI)'}
           </span>
-          {phase === 'result' && (
+          {phase === 'playing' && dealer.hand?.[0] && (
+            <span className="text-[12px] font-black px-3 py-1 rounded-lg border bg-slate-900 text-slate-300 border-slate-700">
+              {calculateBlackjackScore([dealer.hand[0]])} + ?
+            </span>
+          )}
+          {phase !== 'playing' && (
             <span
               className={`text-[12px] font-black px-3 py-1 rounded-lg border uppercase tracking-widest ${
                 dealerScore > 21
@@ -268,17 +314,36 @@ const Blackjack: React.FC = () => {
             currentTurn={currentTurn}
             phase={phase}
             avatar={roomData.players[name]?.avatar}
+            avatarColor={roomData.players[name]?.avatarColor}
             handleHit={handleHit}
             handleStand={handleStand}
           />
         ))}
       </div>
 
+      {/* Sticky Bottom Controls for Active Player */}
+      {phase === 'playing' && currentTurn === userNickname && (
+        <div className="fixed bottom-0 left-0 right-0 p-4 bg-slate-950/95 backdrop-blur-md border-t border-sky-500/30 z-30">
+          <div className="flex gap-3 max-w-md mx-auto">
+            <GiantButton color="sky" onClick={handleHit} className="flex-1">
+              จั่ว (HIT)
+            </GiantButton>
+            <button
+              type="button"
+              onClick={handleStand}
+              className="flex-1 min-h-[52px] py-4 text-sm font-black uppercase tracking-widest border border-slate-600 bg-slate-800 text-slate-200 rounded-2xl active:scale-95 transition-all hover:border-slate-400"
+            >
+              อยู่ (STAND)
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Result Layer */}
       <BlackjackResultModal
         phase={phase}
         playersData={playersData}
-        dealerScore={dealerScore}
+        dealerHand={dealer.hand || []}
         isHost={isHost}
         startGame={startGame}
         handleBackToLobby={handleBackToLobby}

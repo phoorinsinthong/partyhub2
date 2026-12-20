@@ -14,8 +14,9 @@ const Slaves: React.FC = () => {
   const { roomId, roomData, userNickname, isHost } = useGame();
   const { safeUpdate, errorMsg, setErrorMsg } = useGameUpdate(roomId);
   
-    const [selectedCards, setSelectedCards] = useState<any[]>([]);
-  const [localSettings] = useState({ enableBomb: true, allowStraight: true });
+  const [selectedCards, setSelectedCards] = useState<any[]>([]);
+  // Classic Thai Slaves rules (ADR-0002): Triple cuts Single, Quad cuts Pair, no straights.
+  const [localSettings] = useState({ enableBomb: true, allowStraight: false });
   const advancingRef = useRef(false);
 
   const { requestLeave, confirmLeave, cancelLeave, showConfirm } = useGameLeave(roomId, userNickname || '');
@@ -74,9 +75,25 @@ const Slaves: React.FC = () => {
     // the King leads instead of the 3♣️ rule. A fresh start is always round 1.
     const nextRound = phase === 'result' ? roundCount + 1 : 1;
 
-    // If round > 1, the first turn is the King (or whoever won)
-    if (nextRound > 1 && ranks.length > 0 && playerNames.includes(ranks[0])) {
-      firstTurn = ranks[0]; // King goes first
+    // Round 2+ King ↔ Slave 2-card swap (ADR-0002): Slave gives 2 highest cards, King returns 2 lowest.
+    let swapNotice = '';
+    if (nextRound > 1 && ranks.length >= 2) {
+      const king = ranks[0];
+      const slave = ranks[ranks.length - 1];
+      if (king && slave && king !== slave && playerNames.includes(king) && playerNames.includes(slave)) {
+        const kingHand = playersInit[king].hand;
+        const slaveHand = playersInit[slave].hand;
+        if (kingHand.length >= 2 && slaveHand.length >= 2) {
+          const kingLowest = kingHand.splice(0, 2);
+          const slaveHighest = slaveHand.splice(slaveHand.length - 2, 2);
+          playersInit[king].hand = sortCardsSlaves([...kingHand, ...slaveHighest]);
+          playersInit[slave].hand = sortCardsSlaves([...slaveHand, ...kingLowest]);
+          swapNotice = `แลกไพ่รอบ ${nextRound}: ${slave} (สลาฟ) มอบไพ่ใหญ่สุด 2 ใบให้ ${king} (คิง)`;
+        }
+      }
+      if (playerNames.includes(king)) {
+        firstTurn = king;
+      }
     }
 
     await safeUpdate({
@@ -87,6 +104,7 @@ const Slaves: React.FC = () => {
       table: { cards: [] },
       ranks: [],
       roundCount: nextRound,
+      swapNotice,
     });
   };
 
@@ -139,7 +157,7 @@ const Slaves: React.FC = () => {
       return;
     }
 
-    const currentSettings = gameData.settings || { enableBomb: true, allowStraight: true };
+    const currentSettings = gameData.settings || { enableBomb: true, allowStraight: false };
 
     if (!validatePlay(selectedCards, table, currentSettings)) {
       setErrorMsg(t('slaves.tooSmall') || 'ไพ่เล็กกว่าบนโต๊ะ หรือรูปแบบไม่ตรงกัน');
@@ -162,21 +180,25 @@ const Slaves: React.FC = () => {
       [`players/${userNickname}/hand`]: newHand,
     };
 
-    const nextTurn = getNextTurn(userNickname, playersData);
-    if (nextTurn) {
-        updates.currentTurn = nextTurn;
+    const updatedPlayers: Record<string, any> = {
+      ...playersData,
+      [userNickname]: { ...playersData[userNickname], hand: newHand },
+    };
+
+    const nextTurn = getNextTurn(userNickname, updatedPlayers);
+    if (nextTurn && nextTurn !== userNickname) {
+      updates.currentTurn = nextTurn;
     } else {
-        // Everyone passed, table clears; lead goes to active player if they
-        // still have cards, otherwise to the first remaining player with cards.
-        updates.table = { cards: [] };
-        const fallbackLeader =
-          newHand.length > 0
-            ? userNickname
-            : playerNames.find((n) => n !== userNickname && (playersData[n]?.hand?.length || 0) > 0) || null;
-        updates.currentTurn = fallbackLeader;
-        playerNames.forEach(name => {
-            updates[`players/${name}/isPass`] = false;
-        });
+      // Everyone else passed or finished -> table clears immediately!
+      updates.table = { cards: [] };
+      const fallbackLeader =
+        newHand.length > 0
+          ? userNickname
+          : playerNames.find((n) => n !== userNickname && (updatedPlayers[n]?.hand?.length || 0) > 0) || null;
+      updates.currentTurn = fallbackLeader;
+      playerNames.forEach((name) => {
+        updates[`players/${name}/isPass`] = false;
+      });
     }
 
     // Check if finished
@@ -214,22 +236,28 @@ const Slaves: React.FC = () => {
       [`players/${userNickname}/isPass`]: true,
     };
 
-    const nextTurn = getNextTurn(userNickname, playersData);
-    if (nextTurn) {
+    const updatedPlayers: Record<string, any> = {
+      ...playersData,
+      [userNickname]: { ...playersData[userNickname], isPass: true },
+    };
+
+    const nextTurn = getNextTurn(userNickname, updatedPlayers);
+    const tableOwner = table.playedBy;
+    // If turn loops back to the player who owns the table combo (or nobody left), clear the table!
+    if (nextTurn && nextTurn !== tableOwner) {
       updates.currentTurn = nextTurn;
     } else {
-      // Round ends
       updates.table = { cards: [] };
-      // Previous player (who played highest) starts new round
-      const lastPlayer = table.playedBy;
-      let starter = playersData[lastPlayer]?.hand?.length > 0 ? lastPlayer : getNextTurn(lastPlayer, playersData);
+      const ownerHasCards = (updatedPlayers[tableOwner]?.hand?.length || 0) > 0;
+      let starter = ownerHasCards ? tableOwner : getNextTurn(tableOwner, {
+        ...updatedPlayers,
+        ...Object.fromEntries(playerNames.map((n) => [n, { ...updatedPlayers[n], isPass: false }])),
+      });
       if (!starter) {
-        // Everyone else finished or passed — lead falls to the first player
-        // still holding cards rather than stranding the game on a null turn.
-        starter = playerNames.find(n => (playersData[n]?.hand?.length || 0) > 0) || lastPlayer;
+        starter = playerNames.find((n) => (updatedPlayers[n]?.hand?.length || 0) > 0) || tableOwner;
       }
       updates.currentTurn = starter;
-      playerNames.forEach(name => {
+      playerNames.forEach((name) => {
         updates[`players/${name}/isPass`] = false;
       });
     }
@@ -272,6 +300,27 @@ const Slaves: React.FC = () => {
     <div className="flex-1 flex flex-col py-2 animate-fade-in relative h-full z-10">
       {renderErrorToast()}
       {showConfirm && <LeaveConfirmModal onConfirm={confirmLeave} onCancel={cancelLeave} />}
+
+      {/* Header */}
+      <div className="px-3 pb-2 flex items-center justify-between">
+        <span className="text-xs font-black text-amber-400 uppercase tracking-widest">
+          สลาฟ • รอบ {roundCount}
+        </span>
+        <button
+          type="button"
+          onClick={requestLeave}
+          aria-label="ออกจากเกม"
+          className="inline-flex items-center gap-1 text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 rounded-xl active:scale-95 transition-all"
+        >
+          <LogOut size={13} /> ออก
+        </button>
+      </div>
+
+      {gameData.swapNotice && (
+        <div className="mx-2 mb-2 px-3 py-2 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-bold text-center">
+          👑 {gameData.swapNotice}
+        </div>
+      )}
 
       {/* Table Area */}
       <div className="flex flex-col items-center justify-center gap-3 py-6 bg-slate-900/60 rounded-3xl mb-4 min-h-[160px] border border-slate-700 shadow-inner mx-2">
@@ -345,21 +394,47 @@ const Slaves: React.FC = () => {
           })}
         </div>
 
-        {currentTurn === userNickname && phase === 'playing' && (
-          <div className="flex gap-3">
-            <GiantButton color="slate" onClick={handlePass} className="flex-1 py-3 text-sm">
-              {t('slaves.pass') || 'ผ่าน'}
-            </GiantButton>
-            <GiantButton 
-              color="amber"
-              onClick={handlePlayCards} 
-              disabled={selectedCards.length === 0} 
-              className="flex-1 py-3 text-sm shadow-[0_0_15px_rgba(245,158,11,0.3)]"
-            >
-              {t('slaves.play') || 'ลงไพ่'}
-            </GiantButton>
-          </div>
-        )}
+        {currentTurn === userNickname && phase === 'playing' && (() => {
+          const activeSettings = gameData.settings || { enableBomb: true, allowStraight: false };
+          const selectedPlay = selectedCards.length > 0 ? analyzePlay(selectedCards) : null;
+          const canPlaySelected = selectedCards.length > 0 && validatePlay(selectedCards, table, activeSettings);
+          const tableEmpty = !table?.cards || table.cards.length === 0;
+          const comboLabel = selectedPlay
+            ? ({ single: 'ใบเดี่ยว', pair: 'คู่', triple: 'ตอง (ตัดใบเดี่ยว)', quad: 'โฟร์ (ตัดคู่)' }[selectedPlay.type] || selectedPlay.type) + ` ${selectedPlay.highestCard.value}`
+            : null;
+
+          return (
+            <div className="space-y-2.5">
+              {selectedCards.length > 0 && (
+                <div className="flex items-center justify-between text-xs px-1">
+                  <span className={canPlaySelected ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
+                    {comboLabel ? `${comboLabel}${canPlaySelected ? ' ✓' : ' (เล็กกว่าบนโต๊ะ)'}` : 'รูปแบบไพ่ไม่ถูกต้อง'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCards([])}
+                    className="text-slate-400 hover:text-white font-bold underline"
+                  >
+                    ล้างที่เลือก
+                  </button>
+                </div>
+              )}
+              <div className="flex gap-3">
+                <GiantButton color="slate" onClick={handlePass} disabled={tableEmpty} className="flex-1 py-3 text-sm">
+                  {t('slaves.pass') || 'ผ่าน'}
+                </GiantButton>
+                <GiantButton
+                  color="amber"
+                  onClick={handlePlayCards}
+                  disabled={!canPlaySelected}
+                  className="flex-1 py-3 text-sm shadow-[0_0_15px_rgba(245,158,11,0.3)]"
+                >
+                  {t('slaves.play') || 'ลงไพ่'}
+                </GiantButton>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Result Modal */}

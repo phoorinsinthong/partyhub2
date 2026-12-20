@@ -2,7 +2,9 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useGameLeave, useGameUpdate } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
 import { createDeck, shuffleDeck } from '@/utils/cards';
-import { evaluatePokerHand } from './pokerEvaluator';
+import { roomStore } from '@/store';
+import { completeGameRound } from '@/store/gameOutcome';
+import { evaluatePokerHand, calculateSidePots } from './pokerEvaluator';
 import { LeaveConfirmModal } from '@/components/ui';
 import { NeonCard } from '@/components/ui';
 import { SwipeableHand } from '@/components/ui/SwipeableHand';
@@ -11,6 +13,8 @@ import { PokerPlayerBadge } from './PokerPlayerBadge';
 import { PokerActionPanel } from './PokerActionPanel';
 
 const STARTING_CHIPS = 1000;
+const SMALL_BLIND = 10;
+const BIG_BLIND = 20;
 
 const Poker: React.FC = () => {
   const { roomId, roomData, userNickname, isHost } = useGame();
@@ -58,27 +62,66 @@ const Poker: React.FC = () => {
     if (contenders.length === 0) return;
 
     potAwardLatchRef.current = true;
-    const scored = (contenders as [string, any][])
-      .map(([name, p]) => ({ name, score: evaluatePokerHand(p.hand, communityCards).score }))
-      .sort((a, b) => b.score - a.score);
-    const bestScore = scored[0].score;
-    const winners = scored.filter((s) => s.score === bestScore).map((s) => s.name);
-
-    const share = Math.floor(pot / winners.length);
-    let remainder = pot - share * winners.length;
-    const updates: Record<string, any> = { pot: 0 };
-    winners.forEach((w) => {
-      updates[`players/${w}/chips`] = (playersData[w]?.chips || 0) + share + (remainder > 0 ? 1 : 0);
-      remainder -= 1;
+    const contributions: Record<string, number> = {};
+    const foldedSet = new Set<string>();
+    Object.entries(playersData).forEach(([name, p]: [string, any]) => {
+      contributions[name] = p?.totalBet || 0;
+      if (p?.folded || !roomData?.players?.[name]) foldedSet.add(name);
     });
-    // Un-latch and schedule a retry when the write fails.
-    safeUpdate(updates).then((ok) => {
+
+    const pots = calculateSidePots(contributions, foldedSet);
+    const chipGains: Record<string, number> = {};
+    const allWinners = new Set<string>();
+    let bestHandName = '';
+
+    const evalFor = (name: string) => {
+      const p = playersData[name];
+      if (!p?.hand || communityCards.length < 3) return { score: 1, name: 'ชนะ (คู่แข่งหมอบ)' };
+      return evaluatePokerHand(p.hand, communityCards);
+    };
+
+    if (pots.length === 0) {
+      const sole = contenders[0][0];
+      chipGains[sole] = pot;
+      allWinners.add(sole);
+      bestHandName = evalFor(sole).name;
+    } else {
+      pots.forEach((sp) => {
+        const eligibleContenders = sp.eligiblePlayers.filter((n) => !foldedSet.has(n));
+        if (eligibleContenders.length === 0) return;
+        const scored = eligibleContenders
+          .map((name) => ({ name, ...evalFor(name) }))
+          .sort((a, b) => b.score - a.score);
+        const topScore = scored[0].score;
+        if (!bestHandName) bestHandName = scored[0].name;
+        const potWinners = scored.filter((s) => s.score === topScore).map((s) => s.name);
+        const share = Math.floor(sp.amount / potWinners.length);
+        let rem = sp.amount - share * potWinners.length;
+        potWinners.forEach((w) => {
+          chipGains[w] = (chipGains[w] || 0) + share + (rem > 0 ? 1 : 0);
+          rem -= 1;
+          allWinners.add(w);
+        });
+      });
+    }
+
+    const winnerList = [...allWinners];
+    const updates: Record<string, any> = {
+      pot: 0,
+      lastWinners: winnerList,
+      lastWinningHand: bestHandName,
+    };
+    Object.entries(chipGains).forEach(([w, gain]) => {
+      updates[`players/${w}/chips`] = (playersData[w]?.chips || 0) + gain;
+    });
+
+    completeGameRound(roomStore, roomId || '', 'poker', updates, winnerList).then((ok) => {
       if (!ok) {
         potAwardLatchRef.current = false;
         setPotAwardRetry((t) => t + 1);
       }
     });
-  }, [isHost, phase, pot, playersData, communityCards, roomData, safeUpdate, potAwardRetry]);
+  }, [isHost, phase, pot, playersData, communityCards, roomData, roomId, potAwardRetry]);
 
   if (!roomData) return null;
 
@@ -123,17 +166,50 @@ const Poker: React.FC = () => {
         playersInit[name].hand = [newDeck.pop(), newDeck.pop()];
       });
 
+      // Rotating Dealer Button + Small/Big Blinds (10 / 20)
+      const activeNames = playerNames.filter((n) => (playersInit[n]?.chips || 0) > 0);
+      const prevDealerIdx = typeof gameData.dealerIndex === 'number' ? gameData.dealerIndex : -1;
+      const dealerIdx = activeNames.length > 0 ? (prevDealerIdx + 1) % activeNames.length : 0;
+      const dealerName = activeNames[dealerIdx] || playerNames[0];
+
+      let initialPot = 0;
+      let initialCurrentBet = 0;
+      let firstActor = dealerName;
+
+      if (activeNames.length >= 2) {
+        const sbIdx = activeNames.length === 2 ? dealerIdx : (dealerIdx + 1) % activeNames.length;
+        const bbIdx = (sbIdx + 1) % activeNames.length;
+        const sbName = activeNames[sbIdx];
+        const bbName = activeNames[bbIdx];
+
+        const sbPaid = Math.min(SMALL_BLIND, playersInit[sbName].chips);
+        playersInit[sbName].chips -= sbPaid;
+        playersInit[sbName].currentRoundBet = sbPaid;
+        playersInit[sbName].totalBet = sbPaid;
+
+        const bbPaid = Math.min(BIG_BLIND, playersInit[bbName].chips);
+        playersInit[bbName].chips -= bbPaid;
+        playersInit[bbName].currentRoundBet = bbPaid;
+        playersInit[bbName].totalBet = bbPaid;
+
+        initialPot = sbPaid + bbPaid;
+        initialCurrentBet = Math.max(sbPaid, bbPaid);
+        firstActor = activeNames[(bbIdx + 1) % activeNames.length];
+      }
+
       await safeUpdate({
         phase: 'pre-flop',
         deck: newDeck,
         communityCards: [],
-        pot: 0,
-        currentBet: 0,
+        pot: initialPot,
+        currentBet: initialCurrentBet,
         players: playersInit,
         settings: localSettings,
-        // First actor must be someone who can actually act — playerNames[0] may
-        // be bust (auto-folded) or have left the room.
-        currentTurn: playerNames.find((n) => (playersInit[n]?.chips || 0) > 0) || playerNames[0],
+        dealerIndex: dealerIdx,
+        dealerName,
+        lastWinners: [],
+        lastWinningHand: '',
+        currentTurn: firstActor,
       });
     } finally {
       // Unlatched here, so an unstarted deal can be retried — but a double-tap
@@ -277,7 +353,8 @@ const Poker: React.FC = () => {
 
       if (roundComplete) {
         await advancePhase(updates, newPlayersData);
-        updates.currentTurn = activeNonAllIn.length > 0 ? getNextTurn(userNickname!, newPlayersData) : null;
+        const dealerAnchor = gameData.dealerName || userNickname!;
+        updates.currentTurn = activeNonAllIn.length > 0 ? getNextTurn(dealerAnchor, newPlayersData) : null;
       } else {
         updates.currentTurn = getNextTurn(userNickname!, newPlayersData);
       }
@@ -286,6 +363,11 @@ const Poker: React.FC = () => {
     } finally {
       advancingRef.current = false;
     }
+  };
+
+  const handleRebuy = async () => {
+    if (!userNickname || (myData?.chips || 0) > 0) return;
+    await safeUpdate({ [`players/${userNickname}/chips`]: STARTING_CHIPS });
   };
 
   if (phase === 'waiting') {
@@ -353,7 +435,11 @@ const Poker: React.FC = () => {
             name={name}
             data={playersData[name]}
             isTurn={currentTurn === name}
+            isDealer={gameData.dealerName === name}
+            isWinner={Array.isArray(gameData.lastWinners) && gameData.lastWinners.includes(name)}
+            showCards={phase === 'showdown'}
             avatar={roomData.players[name]?.avatar}
+            avatarColor={roomData.players[name]?.avatarColor}
           />
         ))}
       </div>
@@ -362,6 +448,7 @@ const Poker: React.FC = () => {
       <PokerActionPanel
         myData={myData}
         phase={phase}
+        pot={pot}
         communityCards={communityCards}
         currentTurn={currentTurn}
         userNickname={userNickname}
@@ -369,6 +456,9 @@ const Poker: React.FC = () => {
         raiseAmount={raiseAmount}
         setRaiseAmount={setRaiseAmount}
         handleAction={handleAction}
+        onRebuy={handleRebuy}
+        lastWinners={gameData.lastWinners || []}
+        lastWinningHand={gameData.lastWinningHand || ''}
         isHost={isHost}
         startGame={startGame}
       />
