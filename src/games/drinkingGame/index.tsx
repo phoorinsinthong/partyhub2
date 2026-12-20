@@ -58,18 +58,22 @@ const DrinkingGame: React.FC = () => {
     }
   }, []);
 
+  const buildShuffledDeck = () => {
+    const suits = ['hearts', 'diamonds', 'clubs', 'spades'];
+    const vals = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const d: any[] = [];
+    suits.forEach((s) => vals.forEach((v) => d.push({ s, v, id: `${v}-${s}-${Math.random()}` })));
+    for (let i = d.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [d[i], d[j]] = [d[j], d[i]];
+    }
+    return d;
+  };
+
   useEffect(() => {
     if (isHost && roomId && deck.length === 0 && drawnCards.length === 0) {
-      const suits = ['hearts', 'diamonds', 'clubs', 'spades'];
-      const vals = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-      const d: any[] = [];
-      suits.forEach((s) => vals.forEach((v) => d.push({ s, v, id: `${v}-${s}-${Math.random()}` })));
-      for (let i = d.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [d[i], d[j]] = [d[j], d[i]];
-      }
       roomStore.patchGameData(roomId, {
-        deck: d,
+        deck: buildShuffledDeck(),
         drawnCards: [],
         currentCard: null,
         turnIndex: 0,
@@ -77,6 +81,18 @@ const DrinkingGame: React.FC = () => {
       });
     }
   }, [isHost, roomId, deck.length, drawnCards.length, userNickname]);
+
+  const resetGame = async () => {
+    if (!isHost || !roomId) return;
+    vibrateMedium();
+    await safeUpdate(`rooms/${roomId}/gameData`, {
+      deck: buildShuffledDeck(),
+      drawnCards: [],
+      currentCard: null,
+      turnIndex: 0,
+      lastAction: { type: 'reset', by: userNickname, time: Date.now() },
+    });
+  };
 
   // Show the rule popup to everyone except the drawer when a NEW card lands in
   // gameData. Tracked by card id — the old Date.now()-window compared the

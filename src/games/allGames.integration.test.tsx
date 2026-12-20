@@ -128,6 +128,16 @@ describe('All 18 Games — Live Render & Multiplayer Integration Suite', () => {
     container.remove();
   });
 
+  async function waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs = 4000) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (await predicate()) return;
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 20));
+      });
+    }
+  }
+
   async function mountGame(gameId: string, nickname = 'Host', initialGameData: Record<string, unknown> = {}) {
     const adapter = createInMemoryRoomAdapter(seedRoom(gameId, initialGameData));
     activeStore = createRoomStore(adapter);
@@ -139,7 +149,7 @@ describe('All 18 Games — Live Render & Multiplayer Integration Suite', () => {
         <MemoryRouter>
           <GameProvider store={activeStore}>
             <SessionSeeder roomId="TEST" nickname={nickname}>
-              <Suspense fallback={<div>loading</div>}>
+              <Suspense fallback={<div data-testid="suspense-loading">loading</div>}>
                 <GameComp />
               </Suspense>
             </SessionSeeder>
@@ -147,10 +157,11 @@ describe('All 18 Games — Live Render & Multiplayer Integration Suite', () => {
         </MemoryRouter>
       );
     });
-    // Flush lazy component import + microtasks
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 30));
-    });
+    // Deterministically wait for React.lazy() chunk transform + render on any CPU speed (including CI)
+    await waitFor(
+      () => !container.querySelector('[data-testid="suspense-loading"]') && (container.textContent?.trim().length ?? 0) > 0,
+      5000
+    );
     return adapter;
   }
 
@@ -354,8 +365,8 @@ describe('All 18 Games — Live Render & Multiplayer Integration Suite', () => {
 
     await act(async () => {
       startBtn!.click();
-      await new Promise((r) => setTimeout(r, 150));
     });
+    await waitFor(async () => (await adapter.get<any>('rooms/TEST/gameData')).value?.status === 'playing', 3000);
 
     const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
     expect(gd.status).toBe('playing');
