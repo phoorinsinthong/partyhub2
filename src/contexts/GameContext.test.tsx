@@ -1,9 +1,20 @@
 // @vitest-environment happy-dom
 import React, { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createInMemoryRoomAdapter } from '@/store/inMemoryRoomAdapter';
 import { createRoomStore } from '@/store/roomStore';
+
+vi.mock('@/firebase', () => ({
+  db: {},
+  auth: {},
+  authReady: Promise.resolve(null),
+}));
+
+vi.mock('@/store', () => ({
+  roomStore: {},
+}));
+
 import { GameProvider, useGame } from './GameContext';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

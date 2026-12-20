@@ -22,7 +22,7 @@ export const GAME_CATEGORIES: GameCategory[] = [
     label: 'บอร์ดเกม & บลัฟ',
     games: [
       { id: 'spyfall', name: 'สปายฟอล', icon: '🕵️‍♂️', minPlayers: 3 },
-      { id: 'werewolf', name: 'หมาป่า', icon: '🐺', minPlayers: 4, isGmGame: true },
+      { id: 'werewolf', name: 'หมาป่า', icon: '🐺', minPlayers: 5, isGmGame: true },
       { id: 'twentyquestions', name: 'Insider', icon: '🕵️', minPlayers: 4, isGmGame: true },
       { id: 'drawing', name: 'วาดรูปทายคำ', icon: '🎨', minPlayers: 2 },
       { id: 'fakeartist', name: 'ศิลปินปลอม', icon: '🎭', minPlayers: 4 },

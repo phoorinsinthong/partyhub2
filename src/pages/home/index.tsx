@@ -14,6 +14,7 @@ import { rateLimitCreateRoom, rateLimitJoinRoom } from '@/utils/rateLimit';
 import { safeGetItem, safeSetItem } from '@/utils/safeStorage';
 import { useGame } from '@/contexts/GameContext';
 import { useHaptics } from '@/hooks';
+import { ALL_GAMES } from '@/utils/gameCatalog';
 
 import SetupStep from './SetupStep';
 import ActionStep from './ActionStep';
@@ -262,7 +263,7 @@ const Home: React.FC = () => {
               className="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-kingdom-gold/10 blur-2xl pointer-events-none"
             />
             <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-kingdom-gold/15 border border-kingdom-gold/35 text-kingdom-gold text-[11px] font-bold tracking-wider uppercase">
-              <Sparkles size={12} /> 19 เกมปาร์ตี้พร้อมเล่น
+              <Sparkles size={12} /> {ALL_GAMES.length} เกมปาร์ตี้พร้อมเล่น
             </div>
             <h2 className="font-display text-2xl lg:text-3xl font-extrabold text-kingdom-cream leading-snug">
               เปิดอาณาจักรปาร์ตี้<br />

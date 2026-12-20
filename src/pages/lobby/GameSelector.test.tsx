@@ -84,7 +84,7 @@ describe('GameSelector — Game Library Search, Filter & Empty State', () => {
     ) as HTMLButtonElement | undefined;
     expect(startBtn).toBeDefined();
     expect(startBtn!.disabled).toBe(true);
-    expect(container.textContent).toContain('อย่างน้อย 4 คน');
+    expect(container.textContent).toContain('อย่างน้อย 5 คน');
 
     // Click Casino & Cards category tab
     const casinoTab = Array.from(container.querySelectorAll('button[role="tab"]')).find((b) =>

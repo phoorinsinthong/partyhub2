@@ -13,15 +13,19 @@ import { ALL_GAMES } from '@/utils/gameCatalog';
 // Shared mutable reference swapped per test so every game's `roomStore` import uses our in-memory DB.
 let activeStore: RoomStore;
 
-vi.mock('@/store', async () => {
-  const actual = await vi.importActual<typeof import('@/store')>('@/store');
+vi.mock('@/firebase', () => ({
+  db: {},
+  auth: {},
+  authReady: Promise.resolve(null),
+}));
+
+vi.mock('@/store', () => {
   const proxy = new Proxy({} as RoomStore, {
     get(_target, prop) {
       return (activeStore as any)[prop];
     },
   });
   return {
-    ...actual,
     roomStore: proxy,
   };
 });

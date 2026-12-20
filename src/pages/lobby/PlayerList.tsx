@@ -95,7 +95,7 @@ const PlayerList: React.FC<PlayerListProps> = ({
                   onClick={() => handleKickPlayer(p.key)} 
                   aria-label={`เตะ ${p.name} ออกจากห้อง`}
                   title={`เตะ ${p.name} ออกจากห้อง`}
-                  className="absolute -top-2 -left-2 w-7 h-7 rounded-full bg-kingdom-deep border border-kingdom-pink/70 flex-center text-kingdom-pink hover:bg-pink-950/80 active:scale-95 transition-all z-10"
+                  className="absolute -top-2 -left-2 w-8 h-8 rounded-full bg-kingdom-deep border border-kingdom-pink/70 flex-center text-kingdom-pink hover:bg-pink-950/80 active:scale-95 transition-all z-10"
                 >
                   <X size={13} strokeWidth={2.5} />
                 </button>
@@ -106,7 +106,7 @@ const PlayerList: React.FC<PlayerListProps> = ({
                   onClick={() => onTransferHost(p.key)}
                   aria-label={`โอนสิทธิ์ Host ให้ ${p.name}`}
                   title={`โอนสิทธิ์ Host ให้ ${p.name}`}
-                  className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-kingdom-deep border border-kingdom-gold flex-center text-kingdom-gold hover:bg-kingdom-royal active:scale-95 transition-all z-10 shadow-gold"
+                  className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-kingdom-deep border border-kingdom-gold flex-center text-kingdom-gold hover:bg-kingdom-royal active:scale-95 transition-all z-10 shadow-gold"
                 >
                   <Crown size={13} strokeWidth={2.2} />
                 </button>
