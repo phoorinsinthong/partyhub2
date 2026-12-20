@@ -390,23 +390,24 @@ export const WerewolfDigitalMode: React.FC = () => {
       {!isGM && (
         <div className="space-y-4 w-full">
           {/* Role Card (Hold-to-Reveal anti-shoulder-surf) */}
-          <HoldToRevealCard className="!h-[150px]" placeholderText="กดค้างไว้เพื่อแอบดูบทบาทของคุณ">
-            <div className="flex items-center gap-4 w-full px-2">
-              <div className="text-4xl drop-shadow-md shrink-0">{roleInfo?.icon || '❓'}</div>
-              <div className="flex-1 min-w-0">
-                <p className="font-display font-black text-xl uppercase tracking-widest truncate" style={{ color: roleInfo?.color, textShadow: `0 0 10px ${roleInfo?.color}40` }}>{roleInfo?.name || 'ไม่ทราบ'}</p>
-                <p className="text-[11px] text-slate-300 mt-1 leading-snug line-clamp-3">{roleInfo?.description || ''}</p>
+          <div className="space-y-2">
+            <HoldToRevealCard className="!h-[140px]" placeholderText="กดค้างไว้เพื่อแอบดูบทบาทของคุณ">
+              <div className="flex items-center gap-4 w-full px-2">
+                <div className="text-4xl drop-shadow-md shrink-0">{roleInfo?.icon || '❓'}</div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-display font-black text-xl uppercase tracking-widest truncate" style={{ color: roleInfo?.color, textShadow: `0 0 10px ${roleInfo?.color}40` }}>{roleInfo?.name || 'ไม่ทราบ'}</p>
+                  <p className="text-[11px] text-slate-300 mt-1 leading-snug line-clamp-3">{roleInfo?.description || ''}</p>
+                </div>
               </div>
-              <button
-                type="button"
-                aria-label="ดูรายละเอียดบทบาท"
-                onClick={(e) => { e.stopPropagation(); setShowRoleReveal(true); }}
-                className="w-8 h-8 rounded-full bg-slate-800 flex-center shrink-0"
-              >
-                <Info size={16} className="text-slate-300" />
-              </button>
-            </div>
-          </HoldToRevealCard>
+            </HoldToRevealCard>
+            <button
+              type="button"
+              onClick={() => setShowRoleReveal(true)}
+              className="w-full py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 text-xs font-bold flex items-center justify-center gap-1.5 hover:text-white active:scale-[0.99] transition-all"
+            >
+              <Info size={14} /> ดูรายละเอียดความสามารถบทบาท
+            </button>
+          </div>
 
           {/* Wolf allies (also visible to Minion) */}
           {(WOLF_ROLES.includes(myRole) || myRole === 'minion') && (

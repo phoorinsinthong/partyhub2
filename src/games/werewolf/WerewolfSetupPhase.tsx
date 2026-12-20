@@ -12,10 +12,10 @@ const AUTOMATED_ROLES = new Set([
   'cupid', 'prince', 'minion', 'spellcaster', 'old_hag', 'aura_seer', 'mystic_wolf',
 ]);
 
-const DECK_PRESETS: Array<{ label: string; count: number; deck: Record<string, number> }> = [
-  { label: 'ชุด 5 คน', count: 5, deck: { werewolf: 1, seer: 1, bodyguard: 1, villager: 2 } },
-  { label: 'ชุด 7 คน', count: 7, deck: { werewolf: 2, seer: 1, bodyguard: 1, witch: 1, villager: 2 } },
-  { label: 'ชุด 9 คน', count: 9, deck: { werewolf: 2, minion: 1, seer: 1, bodyguard: 1, witch: 1, hunter: 1, villager: 2 } },
+const DECK_PRESETS: Array<{ label: string; deck: Record<string, number> }> = [
+  { label: 'ชุด 5 คน', deck: { werewolf: 1, seer: 1, bodyguard: 1, villager: 2 } },
+  { label: 'ชุด 7 คน', deck: { werewolf: 2, seer: 1, bodyguard: 1, witch: 1, villager: 2 } },
+  { label: 'ชุด 9 คน', deck: { werewolf: 2, minion: 1, seer: 1, bodyguard: 1, witch: 1, hunter: 1, villager: 2 } },
 ];
 
 export const WerewolfSetupPhase: React.FC = () => {
@@ -171,7 +171,7 @@ export const WerewolfSetupPhase: React.FC = () => {
               <button
                 key={preset.label}
                 type="button"
-                onClick={() => safeUpdate(`rooms/${roomId}/gameData/wwData/deckCounts`, preset.deck)}
+                onClick={() => updateRoom({ 'gameData/wwData/deckCounts': preset.deck })}
                 className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold active:scale-95 transition-all"
               >
                 ✨ {preset.label}
@@ -193,7 +193,7 @@ export const WerewolfSetupPhase: React.FC = () => {
                         <div className="min-w-0">
                           <span className="text-[12px] font-bold truncate block" style={{ color: role.color }}>{role.name}</span>
                           <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded inline-block mt-0.5 ${isAuto ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-700 text-slate-300'}`}>
-                            {isAuto ? 'อัตโนมัติ (Core)' : 'GM คุมมือ'}
+                            {isAuto ? 'อัตโนมัติ' : 'GM คุมมือ'}
                           </span>
                         </div>
                       </div>

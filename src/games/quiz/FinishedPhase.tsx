@@ -1,5 +1,6 @@
 import React from 'react';
 import { Crown, RotateCcw, LogOut } from 'lucide-react';
+import { getSharedWinners } from '@/utils/scoring';
 import { NeonCard } from '@/components/ui';
 import { GiantButton } from '@/components/ui';
 import { LeaveConfirmModal } from '@/components/ui';
@@ -30,8 +31,8 @@ const FinishedPhase: React.FC<FinishedPhaseProps> = ({
   renderErrorToast,
 }) => {
   const sortedScores = Object.entries(scores).sort((a, b) => (b[1] as number) - (a[1] as number));
+  const topWinners = getSharedWinners(scores);
   const topScore = sortedScores.length > 0 ? Number(sortedScores[0][1]) : 0;
-  const topWinners = topScore > 0 ? sortedScores.filter(([, s]) => Number(s) === topScore).map(([n]) => n) : [];
 
   return (
     <div className="flex-1 flex flex-col gap-4 py-4 bg-slate-950 pb-24">

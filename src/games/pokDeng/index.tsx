@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useGameLeave, useGameUpdate, useActionGuard } from '@/hooks';
+import { useGameLeave, useGameUpdate, useActionGuard, DISCONNECT_WATCHDOG_GRACE_MS } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
 import { completeGameRound } from '@/store/gameOutcome';
@@ -71,18 +71,37 @@ const PokDeng: React.FC = () => {
     [roomId, dealerName]
   );
 
-  // Auto-advance from 'playing' to 'dealer_action' once every connected non-dealer player stands.
+  // Auto-advance from 'playing' to 'dealer_action' once connected non-dealers stand
+  // (immediate when departed, 15s grace window when offline — per ADR-0001).
   useEffect(() => {
     if (!isHost || phase !== 'playing' || !roomId) return;
-    const onlineNonDealers = Object.entries(playersData).filter(
-      ([name]) => name !== dealerName && roomData?.players?.[name]?.online !== false
-    );
-    if (onlineNonDealers.length === 0) return;
-    const allStanding = onlineNonDealers.every(([, p]: [string, any]) => p?.status === 'stand' || p?.isPok);
-    if (!allStanding) return;
-    void runAdvance(async () => {
-      await safeUpdate({ phase: 'dealer_action' });
+    const nonDealers = Object.entries(playersData).filter(([name]) => name !== dealerName);
+    if (nonDealers.length === 0) return;
+
+    const activeUnfinished = nonDealers.filter(([name, p]: [string, any]) => {
+      const seat = roomData?.players?.[name];
+      return Boolean(seat) && seat.online !== false && p?.status !== 'stand' && !p?.isPok;
     });
+    if (activeUnfinished.length > 0) return;
+
+    const offlineUnfinished = nonDealers.filter(([name, p]: [string, any]) => {
+      const seat = roomData?.players?.[name];
+      return Boolean(seat) && seat.online === false && p?.status !== 'stand' && !p?.isPok;
+    });
+
+    const advance = () => {
+      void runAdvance(async () => {
+        await safeUpdate({ phase: 'dealer_action' });
+      });
+    };
+
+    if (offlineUnfinished.length === 0) {
+      advance();
+      return;
+    }
+
+    const timer = window.setTimeout(advance, DISCONNECT_WATCHDOG_GRACE_MS);
+    return () => window.clearTimeout(timer);
   }, [isHost, phase, roomId, playersData, roomData?.players, dealerName, runAdvance, safeUpdate]);
 
   if (!roomData) return null;

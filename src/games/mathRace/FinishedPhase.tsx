@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Crown, RotateCcw, LogOut } from 'lucide-react';
+import { getSharedWinners } from '@/utils/scoring';
 import { GiantButton } from '@/components/ui';
 import { LeaveConfirmModal } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
@@ -29,8 +30,9 @@ export const FinishedPhase: React.FC<FinishedPhaseProps> = ({
   requestLeave,
 }) => {
   const { t } = useTranslation();
+  const scoreMap = Object.fromEntries(sortedScores);
+  const topWinners = getSharedWinners(scoreMap);
   const topScore = sortedScores.length > 0 ? Number(sortedScores[0][1]) : 0;
-  const topWinners = topScore > 0 ? sortedScores.filter(([, s]) => Number(s) === topScore).map(([n]) => n) : [];
 
   return (
     <>
