@@ -301,19 +301,10 @@ const Slaves: React.FC = () => {
       {renderErrorToast()}
       {showConfirm && <LeaveConfirmModal onConfirm={confirmLeave} onCancel={cancelLeave} />}
 
-      {/* Header */}
-      <div className="px-3 pb-2 flex items-center justify-between">
-        <span className="text-xs font-black text-amber-400 uppercase tracking-widest">
-          สลาฟ • รอบ {roundCount}
+      <div className="px-3 pb-2 flex items-center justify-center">
+        <span className="text-[11px] font-black text-amber-400 uppercase tracking-widest bg-amber-500/10 border border-amber-500/25 px-3 py-0.5 rounded-full">
+          รอบ {roundCount}
         </span>
-        <button
-          type="button"
-          onClick={requestLeave}
-          aria-label="ออกจากเกม"
-          className="inline-flex items-center gap-1 text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 rounded-xl active:scale-95 transition-all"
-        >
-          <LogOut size={13} /> ออก
-        </button>
       </div>
 
       {gameData.swapNotice && (

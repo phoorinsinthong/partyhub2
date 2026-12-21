@@ -231,19 +231,6 @@ const PokDeng: React.FC = () => {
       {renderErrorToast()}
       {showConfirm && <LeaveConfirmModal onConfirm={confirmLeave} onCancel={cancelLeave} />}
 
-      {/* Header Info */}
-      <div className="px-4 py-2 flex justify-between items-center mb-2">
-        <h2 className="text-[14px] font-black uppercase tracking-widest text-slate-400">
-          ป๊อก<span className="text-amber-500">เด้ง</span>
-        </h2>
-        <button
-          onClick={requestLeave}
-          className="text-[10px] font-black uppercase tracking-widest text-red-500 px-3 py-1.5 bg-red-500/10 rounded-lg hover:bg-red-500/20 transition-all"
-        >
-          ออก
-        </button>
-      </div>
-
       {/* Players List */}
       <div className="flex-1 overflow-y-auto space-y-4 pb-32 hide-scrollbar px-2">
         {Object.entries(playersData).map(([name, data]: [string, any]) => (

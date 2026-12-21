@@ -258,19 +258,6 @@ const Blackjack: React.FC = () => {
       {renderErrorToast()}
       {showConfirm && <LeaveConfirmModal onConfirm={confirmLeave} onCancel={cancelLeave} />}
 
-      {/* Top Bar */}
-      <div className="px-4 py-1 flex items-center justify-between">
-        <span className="text-xs font-black text-sky-400 uppercase tracking-widest">🃏 แบล็คแจ็ค</span>
-        <button
-          type="button"
-          onClick={requestLeave}
-          aria-label="ออกจากเกม"
-          className="inline-flex items-center gap-1 text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 rounded-xl active:scale-95 transition-all"
-        >
-          <LogOut size={13} /> ออก
-        </button>
-      </div>
-
       {/* Dealer Area */}
       <div className="flex flex-col items-center gap-2 mb-6 mt-2">
         <div className="flex items-center gap-2">
