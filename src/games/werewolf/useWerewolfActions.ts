@@ -1,6 +1,7 @@
 import { useWerewolf } from './WerewolfContext';
 import { useGame } from '@/contexts/GameContext';
-import { handleDeathSideEffects, WOLF_ROLES, checkWinCondition, nightActionKey } from './werewolfLogic';
+import { roomStore } from '@/store';
+import { handleDeathSideEffects, resolveNightActions, WOLF_ROLES, checkWinCondition, nightActionKey } from './werewolfLogic';
 
 export const useWerewolfActions = () => {
   const { roomId, userNickname } = useGame();
@@ -57,11 +58,36 @@ export const useWerewolfActions = () => {
 
   const resolveNightToDay = async () => {
     if (!isGM) return;
-    await safeUpdate(`rooms/${roomId}/gameData/wwData`, {
-      phase: 'day',
-      nightTurn: null,
-      timerEnd: Date.now() + 180000,
+    const wwPlayers = wwData.players || {};
+    const nightResult = resolveNightActions(wwData.nightActions || {}, {
+      players: wwPlayers,
+      lovers: wwData.lovers,
+      hunterPending: wwData.hunterPending,
     });
+
+    const eliminated = nightResult.finalEliminated || [];
+    const updates: Record<string, any> = {
+      players: nightResult.players,
+      hunterPending: nightResult.hunterPending || null,
+      nightActions: {},
+      nightTurn: null,
+      lastElimination:
+        eliminated.length > 0
+          ? { playerName: eliminated.join(', '), reason: 'night_kill' }
+          : { playerName: '', reason: 'night_safe' },
+    };
+
+    const winTeam = checkWinCondition(nightResult.players);
+    if (winTeam) {
+      updates.phase = 'result';
+      updates.winnerTeam = winTeam;
+      updates.timerEnd = null;
+    } else {
+      updates.phase = 'day';
+      updates.timerEnd = Date.now() + 180000;
+    }
+
+    await safeUpdate(`rooms/${roomId}/gameData/wwData`, updates);
   };
 
   const gmSubmitForRole = async (actionKey: string, targetId: string) => {
@@ -217,8 +243,8 @@ export const useWerewolfActions = () => {
   };
 
   const resetToLobby = async () => {
-    if (!isGM) return;
-    await safeUpdate(`rooms/${roomId}`, { status: 'waiting', gameData: null });
+    if (!isGM || !roomId) return;
+    await roomStore.returnToLobby(roomId);
   };
 
   const startNextNight = async () => {

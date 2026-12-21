@@ -30,6 +30,7 @@ export const RoundEndPhase: React.FC<RoundEndPhaseProps> = ({
   handleNextRound,
 }) => {
   const correct = roundResult === 'correct';
+  const isFoul = roundResult === 'foul';
 
   return (
     <div className="flex-1 flex flex-col gap-4 py-6 bg-slate-950 pb-24 text-slate-200">
@@ -39,9 +40,11 @@ export const RoundEndPhase: React.FC<RoundEndPhaseProps> = ({
         animate={{ scale: 1, opacity: 1 }}
         className="text-center px-4"
       >
-        <span className="text-7xl drop-shadow-[0_0_20px_rgba(255,255,255,0.2)]">{correct ? '🎉' : '⏰'}</span>
+        <span className="text-7xl drop-shadow-[0_0_20px_rgba(255,255,255,0.2)]">
+          {correct ? '🎉' : isFoul ? '🚫' : '⏰'}
+        </span>
         <h3 className="font-black text-[28px] uppercase tracking-widest text-white mt-4 drop-shadow-md">
-          {correct ? t('taboo.correct') : t('taboo.timeUp')}
+          {correct ? t('taboo.correct') : isFoul ? 'ฟาวล์! พูดคำต้องห้าม' : t('taboo.timeUp')}
         </h3>
         {correct && correctGuesser && (
           <p className="text-[12px] font-black uppercase tracking-widest text-slate-400 mt-2 bg-emerald-500/10 border border-emerald-500/30 inline-block px-4 py-2 rounded-xl">

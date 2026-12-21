@@ -41,7 +41,7 @@ const RevealPhase: React.FC<RevealPhaseProps> = ({
       {isModerator && (
         <NeonCard color="amber" className="p-8 w-full max-w-xs text-center border-amber-500/30 bg-amber-950/20">
           <p className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-3">{t('insider.roleMaster')} 👑</p>
-          {showCategory && <p className="text-[11px] font-bold text-slate-400 mb-4">{t('insider.category', { name: category })}</p>}
+          {showCategory && category && <p className="text-[11px] font-bold text-slate-400 mb-4">{t('insider.category')}: {category}</p>}
           <p className="font-black text-[36px] text-white drop-shadow-[0_0_15px_rgba(245,158,11,0.5)] mb-4 leading-tight">{secretWord}</p>
           <p className="text-[11px] font-medium text-slate-400 bg-slate-900/50 p-3 rounded-xl border border-slate-800">{(t('insider.roleMasterDesc').split('!')[1] ?? t('insider.roleMasterDesc')).trim()}</p>
           <div className="flex flex-col gap-3 mt-6 w-full">
@@ -61,14 +61,14 @@ const RevealPhase: React.FC<RevealPhaseProps> = ({
             {isInsider ? (
               <div className="text-center">
                 <p className="text-[11px] font-black text-purple-400 uppercase tracking-widest mb-2">{t('insider.roleInsider')} 🕵️</p>
-                {showCategory && <p className="text-[11px] font-bold text-slate-400 mb-3">{t('insider.category', { name: category })}</p>}
+                {showCategory && category && <p className="text-[11px] font-bold text-slate-400 mb-3">{t('insider.category')}: {category}</p>}
                 <p className="font-black text-[34px] text-white drop-shadow-[0_0_15px_rgba(168,85,247,0.5)] mb-3 leading-tight">{secretWord}</p>
                 <p className="text-[11px] font-medium text-slate-300 bg-slate-950/60 p-2.5 rounded-xl border border-slate-700">{t('insider.roleInsiderDesc')}</p>
               </div>
             ) : (
               <div className="text-center">
                 <p className="text-[11px] font-black text-emerald-400 uppercase tracking-widest mb-2">{t('insider.roleCommon')} 🏘️</p>
-                {showCategory && <p className="text-[11px] font-bold text-slate-400 mb-3">{t('insider.category', { name: category })}</p>}
+                {showCategory && category && <p className="text-[11px] font-bold text-slate-400 mb-3">{t('insider.category')}: {category}</p>}
                 <p className="font-black text-[40px] text-emerald-400 drop-shadow-[0_0_20px_rgba(16,185,129,0.5)] mb-3">???</p>
                 <p className="text-[11px] font-medium text-slate-300 bg-slate-950/60 p-2.5 rounded-xl border border-slate-700">{t('insider.roleCommonDesc')}</p>
               </div>

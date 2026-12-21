@@ -3,7 +3,7 @@ import { NeonCard } from '@/components/ui';
 import { GiantButton } from '@/components/ui';
 
 export const FakeGuessPhase = ({
-  fakeArtist, secretSyllables, iAmFakeArtist, guessInput, setGuessInput, handleFakeGuess
+  fakeArtist, secretCategory, secretSyllables, iAmFakeArtist, guessInput, setGuessInput, handleFakeGuess
 }) => (
   <div className="flex-1 flex flex-col items-center justify-center p-4 bg-slate-950 text-slate-200 animate-fade-in">
     <div className="text-6xl mb-4 drop-shadow-[0_0_20px_rgba(239,68,68,0.5)]">🎯</div>
@@ -14,7 +14,7 @@ export const FakeGuessPhase = ({
         <span className="text-slate-400">แต่ถ้าเดาคำถูก ก็ยังชนะได้...</span>
       </p>
       <p className="text-[12px] font-black text-amber-400 bg-amber-500/10 border border-amber-500/30 inline-block px-4 py-2 rounded-xl uppercase tracking-widest shadow-[0_0_10px_rgba(245,158,11,0.2)]">
-        💡 ใบ้: {secretSyllables} พยางค์
+        💡 ใบ้: {secretCategory ? `หมวด ${secretCategory} · ` : ''}{secretSyllables} พยางค์
       </p>
     </NeonCard>
 

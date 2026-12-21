@@ -82,7 +82,7 @@ export const WerewolfDigitalMode: React.FC = () => {
         <div className="text-right flex items-center justify-end gap-2">
           {!isGM && (
             <div className={`flex items-center gap-2 px-3 py-1 rounded-full border ${myIsAlive ? 'bg-neon-green/10 border-neon-green/30 text-neon-green' : 'bg-red-500/10 border-red-500/30 text-red-500'}`}>
-              <span className="text-xl drop-shadow-md">{roleInfo?.icon || '🎭'}</span>
+              <span className="text-base drop-shadow-md">{myIsAlive ? '❤️' : '💀'}</span>
               <span className="text-[10px] font-black uppercase tracking-widest">
                 {myIsAlive ? 'ยังมีชีวิต' : 'ตายแล้ว'}
               </span>
@@ -97,6 +97,8 @@ export const WerewolfDigitalMode: React.FC = () => {
         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
           <NeonCard color="pink" className="p-4 text-center bg-red-500/10">
             <p className="text-red-400 font-black text-sm uppercase tracking-widest">
+              {wwData.lastElimination.reason === 'night_kill' && `💀 คืนที่ผ่านมา ${wwData.lastElimination.playerName} ถูกสังหาร!`}
+              {wwData.lastElimination.reason === 'night_safe' && '✨ คืนที่ผ่านมาไม่มีใครเสียชีวิต!'}
               {wwData.lastElimination.reason === 'vote' && `🗳️ ${wwData.lastElimination.playerName} ถูกโหวตไล่ออก!`}
               {wwData.lastElimination.reason === 'prince_saved' && `👑 ${wwData.lastElimination.playerName} ถูกโหวต แต่เจ้าชายรอดชีวิต!`}
               {wwData.lastElimination.reason === 'tie' && '🗳️ โหวตเสมอ! ไม่มีผู้ถูกกำจัด'}
@@ -398,6 +400,31 @@ export const WerewolfDigitalMode: React.FC = () => {
                   <p className="font-display font-black text-xl uppercase tracking-widest truncate" style={{ color: roleInfo?.color, textShadow: `0 0 10px ${roleInfo?.color}40` }}>{roleInfo?.name || 'ไม่ทราบ'}</p>
                   <p className="text-[11px] text-slate-300 mt-1 leading-snug line-clamp-3">{roleInfo?.description || ''}</p>
                 </div>
+                {/* Wolf allies & Seer results stay inside HoldToRevealCard to prevent shoulder-surfing */}
+                {(WOLF_ROLES.includes(myRole) || myRole === 'minion') && (
+                  <p className="mt-2 pt-2 border-t border-red-500/20 text-[11px] text-red-400 font-black uppercase tracking-widest flex items-center gap-2">
+                    <Users size={13} /> เพื่อนหมาป่า:{' '}
+                    <span className="text-white normal-case font-bold">
+                      {Object.entries(wwPlayers).filter(([n, p]: [string, any]) => WOLF_ROLES.includes(p.role) && n !== userNickname && p.role !== 'gm').map(([n]) => n).join(', ') || 'ไม่มี'}
+                    </span>
+                  </p>
+                )}
+                {userNickname && ['seer', 'apprentice_seer', 'mystic_wolf', 'aura_seer'].includes(myRole) && wwData.privateData?.[userNickname]?.seerResult && (() => {
+                  const res = wwData.privateData[userNickname].seerResult;
+                  const isAura = res.mode === 'aura' || (res.mode == null && myRole === 'aura_seer');
+                  const positive = isAura ? !!res.isSpecial : !!res.isWolf;
+                  return (
+                    <div className="mt-2 pt-2 border-t border-indigo-500/20 text-center">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 flex-center gap-1.5"><Eye size={12} /> ผลการส่องล่าสุด</p>
+                      <p className="font-bold text-xs">
+                        <span className="text-white">{res.targetName}</span> คือ{' '}
+                        <span className={`font-black uppercase tracking-widest px-2 py-0.5 rounded-lg text-[10px] ${positive ? 'text-red-400 bg-red-500/20' : 'text-neon-green bg-neon-green/20'}`}>
+                          {isAura ? (positive ? '✨ มีบทบาทพิเศษ!' : '🏘️ บทบาทธรรมดา') : (positive ? '🐺 หมาป่า!' : '✅ ไม่ใช่หมาป่า')}
+                        </span>
+                      </p>
+                    </div>
+                  );
+                })()}
               </div>
             </HoldToRevealCard>
             <button
@@ -408,33 +435,6 @@ export const WerewolfDigitalMode: React.FC = () => {
               <Info size={14} /> ดูรายละเอียดความสามารถบทบาท
             </button>
           </div>
-
-          {/* Wolf allies (also visible to Minion) */}
-          {(WOLF_ROLES.includes(myRole) || myRole === 'minion') && (
-            <NeonCard color="pink" className="p-3 bg-red-500/10 border-red-500/30">
-              <p className="text-[11px] text-red-400 font-black uppercase tracking-widest flex items-center gap-2">
-                <Users size={14} /> เพื่อนหมาป่า: <span className="text-white normal-case font-bold">{Object.entries(wwPlayers).filter(([n, p]: [string, any]) => WOLF_ROLES.includes(p.role) && n !== userNickname && p.role !== 'gm').map(([n]) => n).join(', ') || 'ไม่มี'}</span>
-              </p>
-            </NeonCard>
-          )}
-
-          {/* Seer Result */}
-          {userNickname && ['seer', 'apprentice_seer', 'mystic_wolf', 'aura_seer'].includes(myRole) && wwData.privateData?.[userNickname]?.seerResult && (() => {
-            const res = wwData.privateData[userNickname].seerResult;
-            const isAura = res.mode === 'aura' || (res.mode == null && myRole === 'aura_seer');
-            const positive = isAura ? !!res.isSpecial : !!res.isWolf;
-            return (
-              <NeonCard color={positive ? 'pink' : 'blue'} className={`p-4 text-center ${positive ? 'bg-red-500/10' : 'bg-indigo-500/10'}`}>
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 flex-center gap-2"><Eye size={14} /> ผลการส่อง</p>
-                <p className="font-bold text-sm">
-                  <span className="text-white">{res.targetName}</span> คือ{' '}
-                  <span className={`font-black uppercase tracking-widest px-2 py-0.5 rounded-lg text-[11px] ${positive ? 'text-red-500 bg-red-500/20' : 'text-neon-green bg-neon-green/20'}`}>
-                    {isAura ? (positive ? '✨ มีบทบาทพิเศษ!' : '🏘️ บทบาทธรรมดา') : (positive ? '🐺 หมาป่า!' : '✅ ไม่ใช่หมาป่า')}
-                  </span>
-                </p>
-              </NeonCard>
-            );
-          })()}
 
           {/* Night: Action Panel */}
           {phase === 'night' && myIsAlive && (
@@ -533,7 +533,7 @@ export const WerewolfDigitalMode: React.FC = () => {
 
                 return (
                   <div className="space-y-4">
-                    <p className="text-[11px] font-black text-indigo-300 uppercase tracking-widest flex items-center gap-2">{cfg.icon} ถึงตาคุณแล้ว — เลือกเป้าหมาย:</p>
+                    <p className="text-[11px] font-black text-indigo-300 uppercase tracking-widest flex items-center gap-2">🌙 ถึงตาคุณแล้ว — เลือกเป้าหมาย:</p>
                     <div className="grid grid-cols-2 gap-2">
                       {targets.map(([name]) => (
                         <button

@@ -6,7 +6,7 @@ import { TimerDisplay } from '@/components/game-ui';
 
 export const DrawingPhase = ({
   skippedPlayer, turnAnnounce, userNickname, currentRound, totalRounds,
-  timeLeft, turnTime, iAmFakeArtist, secretWord, secretSyllables,
+  timeLeft, turnTime, iAmFakeArtist, secretCategory, secretWord, secretSyllables,
   currentPlayer, colorMap, isMyTurn, turnOrder, currentTurnIndex,
   containerRef, canvasRef, canvasSize, startDraw, moveDraw, endDraw
 }) => (
@@ -45,7 +45,7 @@ export const DrawingPhase = ({
           <span className="text-[11px] font-black text-slate-400">คำ: <span className="text-emerald-400 ml-1 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">{secretWord}</span></span>
         )}
         {iAmFakeArtist && (
-          <span className="text-[11px] font-black text-red-500">คำ: ??? <span className="text-amber-500 ml-1 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">{secretSyllables} พยางค์</span></span>
+          <span className="text-[11px] font-black text-red-500">คำ: ??? <span className="text-amber-500 ml-1 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">{secretCategory ? `${secretCategory} · ` : ''}{secretSyllables} พยางค์</span></span>
         )}
       </div>
       <div className="h-1.5 bg-slate-800 rounded-full mb-3 overflow-hidden shadow-inner">

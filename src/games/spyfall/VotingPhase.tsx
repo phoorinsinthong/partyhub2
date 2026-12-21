@@ -47,7 +47,7 @@ export const VotingPhase: React.FC<VotingPhaseProps> = ({
       {renderErrorToast()}
 
       <EpicPopup
-        isOpen={!!gameData.spyRevealing}
+        isOpen={!!gameData.spyRevealing && gameData.spyRevealing !== nickname}
         title="SPY REVEALED"
         subtitle={`"${gameData.spyRevealing}" กำลังทายสถานที่...`}
         type="danger"
@@ -102,7 +102,7 @@ export const VotingPhase: React.FC<VotingPhaseProps> = ({
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[200] flex-center p-4 bg-slate-950/90 backdrop-blur-md">
             <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} className="glass-panel p-6 w-full max-w-sm flex flex-col gap-4 border-neon-pink shadow-neon-pink">
               <h3 className="font-display font-black text-2xl text-neon-pink uppercase tracking-widest text-center">ทายสถานที่</h3>
-              <p className="text-slate-300 text-sm text-center">ชาวบ้านโหวตผิดคน! คุณได้โอกาสทายสถานที่ หากทายถูกคุณจะชนะ!</p>
+              <p className="text-slate-300 text-sm text-center">คุณถูกโหวตจับได้แล้ว! โอกาสสุดท้าย: ทายสถานที่ให้ถูกเพื่อพลิกชนะ!</p>
               <div className="relative mt-2">
                 <select
                   className="w-full bg-slate-900 border-2 border-slate-700 rounded-xl px-4 py-3 text-white font-bold focus:border-neon-pink outline-none appearance-none"

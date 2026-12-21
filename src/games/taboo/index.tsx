@@ -249,6 +249,22 @@ const Taboo = () => {
     });
   };
 
+  // ─── Describer or Host: Taboo foul (spoke a forbidden word) ───
+  const handleTabooFoul = async () => {
+    if ((!isDescriber && !isHost) || !currentCard || phase !== 'playing') return;
+    await runCorrectGuess(async () => {
+      feedback('wrong');
+      setShowGuesserPicker(false);
+      await safeUpdate(`rooms/${roomId}/gameData`, {
+        phase: 'roundEnd',
+        roundResult: 'foul',
+        roundEndedAt: Date.now(),
+        correctGuesser: null,
+        timerEnd: null,
+      });
+    });
+  };
+
   // ─── Play Again ───
   const handlePlayAgain = async () => {
     if (!isHost) return;
@@ -374,6 +390,8 @@ const Taboo = () => {
         showGuesserPicker={showGuesserPicker}
         nonDescribers={nonDescribers}
         handleCorrectGuess={handleCorrectGuess}
+        handleTabooFoul={handleTabooFoul}
+        isHost={isHost}
         sortedScores={sortedScores}
       />
     );

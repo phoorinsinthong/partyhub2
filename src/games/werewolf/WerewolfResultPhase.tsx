@@ -1,14 +1,11 @@
 import React from 'react';
-import { Skull, CheckCircle2, Eye, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { useGame } from '@/contexts/GameContext';
 import { useGameLeave } from '@/hooks';
 import { useWerewolf } from './WerewolfContext';
 import { useWerewolfActions } from './useWerewolfActions';
 import { ROLES } from './werewolfData';
-import { NeonCard } from '@/components/ui';
-import { GiantButton } from '@/components/ui';
-import { EpicPopup } from '@/components/ui';
-import { LeaveConfirmModal } from '@/components/ui';
+import { NeonCard, GiantButton, LeaveConfirmModal } from '@/components/ui';
 
 export const WerewolfResultPhase: React.FC = () => {
   const { roomId, userNickname, isHost } = useGame();
@@ -44,18 +41,16 @@ export const WerewolfResultPhase: React.FC = () => {
   const winnerDesc = winner === 'werewolf' ? 'หมู่บ้านตกอยู่ในความมืด...' : winner === 'villager' ? 'หมาป่าทุกตัวถูกกำจัด!' : 'ผู้เล่นอิสระบรรลุเป้าหมาย!';
 
   return (
-    <div className="flex flex-col gap-6 w-full animate-fade-in pb-20 relative z-10 px-2 mt-8">
+    <div className="flex flex-col gap-6 w-full animate-fade-in pb-20 relative z-10 px-2 mt-4">
       {showConfirm && <LeaveConfirmModal onConfirm={confirmLeave} onCancel={cancelLeave} />}
-      
-      <EpicPopup
-        isOpen={true}
-        title={winnerTitle}
-        subtitle={winnerDesc}
-        icon={winner === 'werewolf' ? '🐺' : winner === 'villager' ? '🧑‍🌾' : '🎭'}
-        onClose={() => {}} 
-      />
 
-      <NeonCard color="slate" className="p-4 space-y-3 mt-[320px]">
+      <NeonCard color={winnerColor} className="p-6 text-center space-y-2">
+        <div className="text-6xl drop-shadow-lg">{winner === 'werewolf' ? '🐺' : winner === 'villager' ? '🧑‍🌾' : '🎭'}</div>
+        <h2 className="font-display font-black text-2xl text-white uppercase tracking-widest">{winnerTitle}</h2>
+        <p className="text-sm text-slate-300 font-medium">{winnerDesc}</p>
+      </NeonCard>
+
+      <NeonCard color="slate" className="p-4 space-y-3">
         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">เปิดเผยบทบาท</p>
         <div className="flex flex-col gap-2">
           {Object.entries(wwPlayers).filter(([, p]: [string, any]) => p.role !== 'gm').map(([name, p]: [string, any]) => {

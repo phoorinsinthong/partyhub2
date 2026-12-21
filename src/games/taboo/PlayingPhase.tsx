@@ -17,6 +17,8 @@ interface PlayingPhaseProps {
   showGuesserPicker: boolean;
   nonDescribers: string[];
   handleCorrectGuess: (guesserName: string) => void;
+  handleTabooFoul: () => void;
+  isHost: boolean;
   sortedScores: [string, unknown][];
 }
 
@@ -33,6 +35,8 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
   showGuesserPicker,
   nonDescribers,
   handleCorrectGuess,
+  handleTabooFoul,
+  isHost,
   sortedScores,
 }) => {
   return (
@@ -75,8 +79,8 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
             </p>
           </div>
 
-          {/* Correct guess button */}
-          <div className="mx-2 mt-2">
+          {/* Correct guess & Taboo foul buttons */}
+          <div className="mx-2 mt-2 flex flex-col gap-2.5">
             <GiantButton
               color="emerald"
               onClick={() => setShowGuesserPicker(true)}
@@ -84,6 +88,13 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
             >
               {t('taboo.someoneCorrect')}
             </GiantButton>
+            <button
+              type="button"
+              onClick={handleTabooFoul}
+              className="w-full min-h-[44px] py-3 rounded-2xl border border-red-500/40 bg-red-500/10 text-red-400 text-xs font-black uppercase tracking-widest hover:bg-red-500/20 active:scale-[0.98] transition-all"
+            >
+              🚫 ฟาวล์! พูดคำต้องห้าม (จบตานี้ 0 คะแนน)
+            </button>
           </div>
 
           {/* Guesser picker overlay */}
@@ -150,6 +161,16 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
             <p className="font-black text-[16px] uppercase tracking-widest text-emerald-400 mb-2">{t('taboo.listenAndAnswer')}</p>
             <p className="text-[11px] font-black uppercase tracking-widest text-emerald-500/70">{t('taboo.shoutAnswer')}</p>
           </div>
+
+          {isHost && (
+            <button
+              type="button"
+              onClick={handleTabooFoul}
+              className="w-full max-w-[280px] min-h-[44px] py-3 rounded-2xl border border-red-500/40 bg-red-500/10 text-red-400 text-xs font-black uppercase tracking-widest hover:bg-red-500/20 active:scale-[0.98] transition-all"
+            >
+              🚫 แจ้งฟาวล์ (พูดคำต้องห้าม)
+            </button>
+          )}
         </div>
       )}
 

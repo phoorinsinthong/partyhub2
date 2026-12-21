@@ -19,6 +19,14 @@ const PLAYER_COLORS = [
   '#1abc9c', '#e67e22', '#e91e63', '#00bcd4', '#8bc34a',
 ];
 
+const findCategoryLabel = (word: string): string => {
+  if (!word) return '';
+  for (const cat of Object.values(WORD_CATEGORIES)) {
+    if (cat.words.includes(word)) return cat.label;
+  }
+  return '';
+};
+
 const countSyllables = (text: string) => {
   if (!text) return 0;
   const words = text.split(/[\s-]+/).filter(Boolean);
@@ -37,16 +45,16 @@ const countSyllables = (text: string) => {
     temp = temp.replace(/เ[ก-ฮ]{1,2}ือ/g, 'A'); // เ-ือ
     temp = temp.replace(/เ[ก-ฮ]{1,2}า/g, 'A');  // เ-า
     temp = temp.replace(/[ก-ฮ]{1,2}ัว/g, 'A');   // -ัว (เช่น กลัว)
-    
-    // 2. Count visible Thai vowels + ฤ
-    const vowels = temp.match(/(?:\u0E30|\u0E31|\u0E32|\u0E33|\u0E34|\u0E35|\u0E36|\u0E37|\u0E38|\u0E39|\u0E40|\u0E41|\u0E42|\u0E43|\u0E44|\u0E45|\u0E47|\u0E4D|\u0E24)/g) || [];
+    // Tone-marked implicit-vowel syllable (e.g. ส้ม, ต้ม, ร่ม) has consonant + tone mark + coda consonant
+    temp = temp.replace(/(?<![เแโใไ])[ก-ฮ][่-๋][ก-ฮ](?![ะ-ู])/g, 'A');
+
+    // 2. Count visible Thai vowels + grouped markers (A) + ฤ
+    const vowels = temp.match(/(?:A|\u0E30|\u0E31|\u0E32|\u0E33|\u0E34|\u0E35|\u0E36|\u0E37|\u0E38|\u0E39|\u0E40|\u0E41|\u0E42|\u0E43|\u0E44|\u0E45|\u0E47|\u0E4D|\u0E24)/g) || [];
     let count = vowels.length;
 
     // 3. Handle implicit vowels (no visible vowels)
     if (count === 0 && w.length > 0) {
-      // Remove characters with garan (e.g. ์) as they don't add syllables
       const clean = w.replace(/[ก-ฮ]์/g, '').replace(/[\u0E01-\u0E2E](?:\u0E30|\u0E31|\u0E32|\u0E33|\u0E34|\u0E35|\u0E36|\u0E37|\u0E38|\u0E39|\u0E40|\u0E41|\u0E42|\u0E43|\u0E44|\u0E47|\u0E4D)์/g, '');
-      // Heuristic: 2 consonants (นก) = 1, 3 consonants (กนก) = 2
       count = Math.max(1, clean.length - 1);
     }
     total += count;
@@ -567,6 +575,7 @@ const FakeArtist: React.FC = () => {
       {phase === 'reveal' && (
         <RevealPhase
           iAmFakeArtist={iAmFakeArtist}
+          secretCategory={findCategoryLabel(secretWord)}
           secretSyllables={secretSyllables}
           secretWord={secretWord}
           colorMap={colorMap}
@@ -586,6 +595,7 @@ const FakeArtist: React.FC = () => {
           timeLeft={timeLeft}
           turnTime={turnTime}
           iAmFakeArtist={iAmFakeArtist}
+          secretCategory={findCategoryLabel(secretWord)}
           secretWord={secretWord}
           secretSyllables={secretSyllables}
           currentPlayer={currentPlayer}
@@ -621,6 +631,7 @@ const FakeArtist: React.FC = () => {
       {phase === 'fake_guess' && (
         <FakeGuessPhase
           fakeArtist={fakeArtist}
+          secretCategory={findCategoryLabel(secretWord)}
           secretSyllables={secretSyllables}
           iAmFakeArtist={iAmFakeArtist}
           guessInput={guessInput}
