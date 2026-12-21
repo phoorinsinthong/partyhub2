@@ -606,6 +606,7 @@ const FakeArtist: React.FC = () => {
           fakeGuess={fakeGuess}
           players={players}
           colorMap={colorMap}
+          paths={paths}
           isHost={isHost}
           handlePlayAgain={handlePlayAgain}
           handleBackToLobby={handleBackToLobby}

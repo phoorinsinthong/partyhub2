@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Moon, Sun, Users, Eye, Skull, CheckCircle2, Shield, Heart, LogOut, Info } from 'lucide-react';
+import { Moon, Sun, Users, Eye, Skull, CheckCircle2, Shield, Heart, LogOut, Info, Volume2, VolumeX } from 'lucide-react';
+import { speakThai, stopSpeaking } from '@/utils/speech';
 import { useGame } from '@/contexts/GameContext';
 import { useGameLeave } from '@/hooks';
 import { useWerewolf } from './WerewolfContext';
@@ -167,7 +168,35 @@ export const WerewolfDigitalMode: React.FC = () => {
           {/* Night Controls */}
           {phase === 'night' && (
             <div className="space-y-4 border-t border-slate-700 pt-4">
-              <p className="text-[10px] font-black text-indigo-400 uppercase tracking-widest flex items-center gap-2"><Moon size={14}/> บทบาทคืนนี้ (GM เลือกให้)</p>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <p className="text-[10px] font-black text-indigo-400 uppercase tracking-widest flex items-center gap-2"><Moon size={14}/> บทบาทคืนนี้ (GM เลือกให้)</p>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => speakThai('เข้าสู่ยามค่ำคืน ทุกคนหลับตาลง')}
+                    aria-label="อ่านสคริปต์ทุกคนหลับตา"
+                    className="px-2.5 py-1.5 min-h-[32px] rounded-lg text-[10px] font-bold bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 hover:bg-indigo-500/30 active:scale-95 transition-all inline-flex items-center gap-1"
+                  >
+                    <Volume2 size={12} /> หลับตา
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => speakThai('เข้าสู่ตอนเช้าแล้ว ทุกคนลืมตาขึ้นมาได้')}
+                    aria-label="อ่านสคริปต์ทุกคนลืมตา"
+                    className="px-2.5 py-1.5 min-h-[32px] rounded-lg text-[10px] font-bold bg-amber-500/20 border border-amber-400/40 text-amber-200 hover:bg-amber-500/30 active:scale-95 transition-all inline-flex items-center gap-1"
+                  >
+                    <Volume2 size={12} /> ลืมตา
+                  </button>
+                  <button
+                    type="button"
+                    onClick={stopSpeaking}
+                    aria-label="หยุดเสียงบรรยาย"
+                    className="px-2 py-1.5 min-h-[32px] rounded-lg text-[10px] font-bold bg-slate-800 border border-slate-700 text-slate-300 hover:text-white active:scale-95 transition-all inline-flex items-center gap-1"
+                  >
+                    <VolumeX size={12} />
+                  </button>
+                </div>
+              </div>
               {(() => {
                 // Only include roles where at least one alive player has that role
                 const activeRoles = Array.from(new Set(
@@ -221,13 +250,25 @@ export const WerewolfDigitalMode: React.FC = () => {
 
                   return (
                     <div key={actionKey} className={`rounded-xl p-3 border ${cardBorder} ${cardBg}`}>
-                      <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center justify-between gap-2 mb-2">
                         <span className="text-[11px] font-black uppercase tracking-widest" style={{ color: cfg.color }}>
                           {cfg.icon} {actionKey === 'werewolf' ? 'หมาป่า' : isWitchPotion ? 'แม่มด' : cfg.name} — {actionLabel}
                         </span>
-                        {isDone && (
-                          <span className="text-[10px] font-black text-neon-green bg-neon-green/10 px-2 py-0.5 rounded-full border border-neon-green/20">✅ {doneLabel}</span>
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {VOICE_SCRIPTS[isWitchPotion ? 'witch' : actionKey] && (
+                            <button
+                              type="button"
+                              onClick={() => speakThai(VOICE_SCRIPTS[isWitchPotion ? 'witch' : actionKey])}
+                              aria-label={`อ่านสคริปต์ ${cfg.name}`}
+                              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-800 border border-slate-600 text-indigo-300 hover:text-white active:scale-95 inline-flex items-center gap-1"
+                            >
+                              <Volume2 size={11} /> อ่าน
+                            </button>
+                          )}
+                          {isDone && (
+                            <span className="text-[10px] font-black text-neon-green bg-neon-green/10 px-2 py-0.5 rounded-full border border-neon-green/20">✅ {doneLabel}</span>
+                          )}
+                        </div>
                       </div>
                       {!isDone ? (
                         <div className="flex flex-wrap gap-2">

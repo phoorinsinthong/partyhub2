@@ -209,6 +209,30 @@ const Drawing: React.FC = () => {
     await safeUpdate(`rooms/${roomId}`, { drawingStrokes: [] });
   };
 
+  // In-person shortcut: Drawer awards the friend who shouted the right word aloud and ends the round immediately.
+  const handleInPersonCorrect = async (guesserName: string) => {
+    if (!isDrawer || phase !== 'playing' || !guesserName || guesserName === currentDrawer || !roomId) return;
+    await runGuess(async () => {
+      const claim = await roomStore.adapter.runTransaction<string>(
+        `rooms/${roomId}/gameData/phase`,
+        (cur) => (cur === 'playing' ? 'roundEnd' : undefined)
+      );
+      if (!claim.committed) return;
+
+      feedback('correctGuess');
+      const timeBonus = Math.max(0, timeLeft);
+      const points = 10 + timeBonus;
+      const drawerPoints = 5;
+
+      await safeUpdate(`rooms/${roomId}/gameData`, {
+        [`guesses/${guesserName}`]: { text: currentWord, correct: true, points },
+        [`scores/${guesserName}`]: roomStore.adapter.increment(points),
+        [`scores/${currentDrawer}`]: roomStore.adapter.increment(drawerPoints),
+        phase: 'roundEnd',
+      });
+    });
+  };
+
   const handleBackToLobby = async () => {
     if (!isHost || !roomId) return;
     await roomStore.returnToLobby(roomId);
@@ -472,7 +496,7 @@ const Drawing: React.FC = () => {
     return <DrawingResultPhase phase={phase} guesses={guesses} gameData={gameData} players={players} round={round} renderErrorToast={renderErrorToast} currentWord={currentWord} currentDrawer={currentDrawer} shareCanvasRef={shareCanvasRef} handleShare={handleShare} isHost={isHost} handleNextRound={handleNextRound} scores={scores} showConfirm={showConfirm} confirmLeave={confirmLeave} cancelLeave={cancelLeave} handleStartGame={handleStartGame} handleBackToLobby={handleBackToLobby} requestLeave={requestLeave} />;
   }
 
-  return <DrawingPlayingPhase renderErrorToast={renderErrorToast} round={round} totalRounds={totalRounds} gameData={gameData} timeLeft={timeLeft} roundTime={roundTime} isDrawer={isDrawer} currentDrawer={currentDrawer} currentWord={currentWord} containerRef={containerRef} canvasRef={canvasRef} handleDrawStart={handleDrawStart} handleDrawMove={handleDrawMove} handleDrawEnd={handleDrawEnd} guesses={guesses} color={color} setColor={setColor} brushSize={brushSize} setBrushSize={setBrushSize} handleClear={handleClear} hasGuessedCorrectly={hasGuessedCorrectly} guess={guess} setGuess={setGuess} handleGuess={handleGuess} />;
+  return <DrawingPlayingPhase renderErrorToast={renderErrorToast} round={round} totalRounds={totalRounds} gameData={gameData} timeLeft={timeLeft} roundTime={roundTime} isDrawer={isDrawer} currentDrawer={currentDrawer} currentWord={currentWord} containerRef={containerRef} canvasRef={canvasRef} handleDrawStart={handleDrawStart} handleDrawMove={handleDrawMove} handleDrawEnd={handleDrawEnd} guesses={guesses} color={color} setColor={setColor} brushSize={brushSize} setBrushSize={setBrushSize} handleClear={handleClear} hasGuessedCorrectly={hasGuessedCorrectly} guess={guess} setGuess={setGuess} handleGuess={handleGuess} guessers={players.filter((p) => p !== currentDrawer)} handleInPersonCorrect={handleInPersonCorrect} />;
 };
 
 export default Drawing;

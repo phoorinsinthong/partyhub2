@@ -416,4 +416,84 @@ describe('All 18 Games — Live Render & Multiplayer Integration Suite', () => {
     expect(gd.roundResult).toBe('foul');
     expect(gd.scores.Host).toBe(0);
   });
+
+  it('Drawing: in-person quick-award button awards guesser + drawer and ends the round immediately', async () => {
+    const adapter = await mountGame('drawing', 'Host', {
+      phase: 'playing',
+      round: 0,
+      totalRounds: 4,
+      drawerOrder: ['Host', 'Alice', 'Bob', 'Charlie'],
+      currentDrawer: 'Host',
+      currentWord: 'แมว',
+      guesses: {},
+      scores: { Host: 0, Alice: 0, Bob: 0, Charlie: 0 },
+      roundStartedAt: Date.now(),
+      difficulty: 'easy',
+    });
+
+    const awardBtn = findButton('ทายถูก');
+    expect(awardBtn).toBeDefined();
+    await act(async () => {
+      awardBtn!.click();
+    });
+
+    const aliceBtn = findButton('Alice');
+    expect(aliceBtn).toBeDefined();
+    await act(async () => {
+      aliceBtn!.click();
+    });
+    await waitFor(async () => (await adapter.get<any>('rooms/TEST/gameData')).value?.phase === 'roundEnd', 2000);
+
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(gd.phase).toBe('roundEnd');
+    expect(gd.guesses.Alice?.correct).toBe(true);
+    expect(gd.scores.Alice).toBeGreaterThanOrEqual(10);
+    expect(gd.scores.Host).toBe(5);
+  });
+
+  it('Spyfall Anti-Peek: hides Spy guess button on main screen until location list is opened', async () => {
+    await mountGame('spyfall', 'Host', {
+      status: 'playing',
+      targetPlace: 'โรงพยาบาล',
+      placeCategory: 'สถานที่',
+      allPlaces: ['โรงพยาบาล', 'โรงเรียน'],
+      timerEnd: Date.now() + 300000,
+      players: {
+        Host: { isSpy: true, role: 'สายลับ', place: '???' },
+        Alice: { isSpy: false, role: 'หมอ', place: 'โรงพยาบาล' },
+      },
+    });
+
+    // Main screen must NOT expose the pink Spy button before opening the location drawer
+    expect(findButton('ประกาศตัวทายสถานที่!')).toBeUndefined();
+
+    const locBtn = findButton('ดูโพยสถานที่');
+    expect(locBtn).toBeDefined();
+    await act(async () => {
+      locBtn!.click();
+    });
+    expect(findButton('ประกาศตัวทายสถานที่!')).toBeDefined();
+  });
+
+  it('Fake Artist: FinishedPhase renders stroke-by-stroke Replay button when paths exist', async () => {
+    await mountGame('fakeartist', 'Host', {
+      phase: 'finished',
+      voteResult: 'artists_win',
+      fakeArtist: 'Bob',
+      secretWord: 'พิซซ่า',
+      turnOrder: ['Host', 'Alice', 'Bob', 'Charlie'],
+      colorMap: { Host: '#e74c3c', Alice: '#3498db', Bob: '#2ecc71', Charlie: '#f39c12' },
+      paths: [
+        { color: '#e74c3c', points: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] },
+        { color: '#2ecc71', points: [{ x: 0.2, y: 0.2 }, { x: 0.6, y: 0.6 }] },
+      ],
+    });
+
+    const replayBtn = findButton('รีเพลย์เส้นวาด');
+    expect(replayBtn).toBeDefined();
+    await act(async () => {
+      replayBtn!.click();
+    });
+    expect(container.textContent).toContain('เส้นที่ 1/2');
+  });
 });

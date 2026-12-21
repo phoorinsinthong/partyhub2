@@ -101,12 +101,6 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
         {isAccomplice && <p className="text-purple-400 text-xs mt-4 font-bold text-center">ช่วยปกป้องสายลับ: {myGameData.spyName}</p>}
       </HoldToRevealCard>
 
-      {isSpy && !gameData.spyRevealing && (
-        <GiantButton color="pink" onClick={handleReveal} className="mb-4 shadow-[0_0_30px_rgba(255,20,147,0.3)]">
-          ประกาศตัวทายสถานที่!
-        </GiantButton>
-      )}
-
       <button
         className="w-full py-3 rounded-xl border border-slate-700 bg-slate-800 flex items-center justify-center gap-2 text-[12px] font-bold text-slate-300 hover:text-white transition-colors"
         onClick={() => setShowLocations(!showLocations)}
@@ -129,6 +123,12 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
                 </div>
               ))}
             </div>
+            {/* Kept inside the location drawer so Spy and Citizen main screens look identical (Anti-Peek) */}
+            {isSpy && !gameData.spyRevealing && (
+              <GiantButton color="pink" onClick={handleReveal} className="mt-4 w-full shadow-[0_0_30px_rgba(255,20,147,0.3)]">
+                ประกาศตัวทายสถานที่!
+              </GiantButton>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

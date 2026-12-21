@@ -1,6 +1,6 @@
-import React from 'react';
-import { motion } from 'framer-motion';
-import { Eraser, Send, Pencil } from 'lucide-react';
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Eraser, Send, Pencil, CheckCircle2 } from 'lucide-react';
 import { TimerDisplay } from '@/components/game-ui';
 
 const COLORS = ['#2f2a22', '#e74c3c', '#e67e22', '#f1c40f', '#2ecc71', '#3498db', '#9b59b6', '#ecf0f1'];
@@ -31,6 +31,8 @@ interface Props {
   guess: string;
   setGuess: (g: string) => void;
   handleGuess: () => void;
+  guessers?: string[];
+  handleInPersonCorrect?: (name: string) => void;
 }
 
 const DrawingPlayingPhase: React.FC<Props> = ({
@@ -57,8 +59,11 @@ const DrawingPlayingPhase: React.FC<Props> = ({
   hasGuessedCorrectly,
   guess,
   setGuess,
-  handleGuess
+  handleGuess,
+  guessers = [],
+  handleInPersonCorrect,
 }) => {
+  const [showInPersonPicker, setShowInPersonPicker] = useState(false);
   const timerPercent = (timeLeft / roundTime) * 100;
   const timerColor = timeLeft > 30 ? 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)]' : timeLeft > 10 ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.8)]' : 'bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]';
   const baseChars = currentWord ? Array.from(currentWord.replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, '')) : [];
@@ -130,6 +135,7 @@ const DrawingPlayingPhase: React.FC<Props> = ({
 
       <div className="shrink-0 bg-slate-900 border-t border-slate-800 p-3 shadow-[0_-10px_30px_rgba(0,0,0,0.5)] z-10 relative" style={{ paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}>
         {isDrawer ? (
+          <>
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5 flex-1 overflow-x-auto hide-scrollbar pb-1">
               {COLORS.map((c) => (
@@ -154,10 +160,65 @@ const DrawingPlayingPhase: React.FC<Props> = ({
                 </button>
               ))}
             </div>
-            <button onClick={handleClear} className="w-10 h-10 rounded-2xl bg-red-500/10 border border-red-500/30 flex-center text-red-500 active:scale-90 transition-all hover:bg-red-500/20">
+            <button onClick={handleClear} aria-label="ล้างกระดาน" className="w-10 h-10 rounded-2xl bg-red-500/10 border border-red-500/30 flex-center text-red-500 active:scale-90 transition-all hover:bg-red-500/20 shrink-0">
               <Eraser size={18} />
             </button>
+            {handleInPersonCorrect && guessers.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowInPersonPicker(true)}
+                className="h-10 px-3 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[11px] font-black inline-flex items-center gap-1 active:scale-95 transition-all shrink-0"
+              >
+                <CheckCircle2 size={14} /> ทายถูก
+              </button>
+            )}
           </div>
+
+          <AnimatePresence>
+            {showInPersonPicker && handleInPersonCorrect && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 px-6 backdrop-blur-sm"
+                onClick={() => setShowInPersonPicker(false)}
+              >
+                <motion.div
+                  initial={{ scale: 0.9, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.9, opacity: 0 }}
+                  className="bg-slate-900 border border-slate-700 p-6 rounded-3xl w-full max-w-sm shadow-2xl"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <p className="font-black text-lg text-white text-center mb-1">ใครตะโกนทายถูก?</p>
+                  <p className="text-[11px] text-slate-400 text-center mb-5">เลือกชื่อเพื่อนเพื่อแจกแต้มและจบรอบนี้ทันที</p>
+                  <div className="space-y-2.5 max-h-[50vh] overflow-y-auto">
+                    {guessers.map((name) => (
+                      <button
+                        key={name}
+                        type="button"
+                        onClick={() => {
+                          setShowInPersonPicker(false);
+                          handleInPersonCorrect(name);
+                        }}
+                        className="w-full py-3.5 rounded-2xl text-sm font-black border border-slate-700 bg-slate-800 text-slate-100 hover:border-emerald-400 hover:text-emerald-300 active:scale-95 transition-all"
+                      >
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowInPersonPicker(false)}
+                    className="w-full mt-4 py-2.5 text-xs font-bold text-slate-400 hover:text-white"
+                  >
+                    ยกเลิก
+                  </button>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          </>
         ) : (
           <div className="flex items-center gap-2">
             {hasGuessedCorrectly ? (
