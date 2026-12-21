@@ -144,11 +144,36 @@ export function createRoomStore(adapter: RoomAdapter): RoomStore {
     },
 
     async leaveSeat(roomId, nickname, isHost) {
-      if (isHost) {
+      const snap = await adapter.get<RoomData>(`rooms/${roomId}`);
+      if (!snap.exists || !snap.value) return;
+
+      const room = snap.value;
+      const remaining = Object.entries(room.players || {}).filter(([name]) => name !== nickname);
+
+      // Last player leaving from either Lobby or mid-game deletes the ephemeral room cleanly.
+      if (remaining.length === 0) {
         await adapter.remove(`rooms/${roomId}`);
-      } else {
-        await adapter.remove(`rooms/${roomId}/players/${nickname}`);
+        return;
       }
+
+      // If the departing player is Host, hand Host authority to the earliest-joined online
+      // player (or earliest remaining player if all are temporarily offline) so the room survives.
+      if (isHost || room.host === nickname) {
+        const onlineRemaining = remaining.filter(([, seat]) => seat?.online !== false);
+        const candidates = onlineRemaining.length > 0 ? onlineRemaining : remaining;
+        candidates.sort((a, b) => (a[1]?.joinedAt ?? Number.MAX_SAFE_INTEGER) - (b[1]?.joinedAt ?? Number.MAX_SAFE_INTEGER));
+        const [nextHost] = candidates[0];
+
+        await adapter.update(`rooms/${roomId}`, {
+          host: nextHost,
+          hostDisconnectedAt: null,
+          [`players/${nextHost}/isHost`]: true,
+          [`players/${nickname}`]: null,
+        });
+        return;
+      }
+
+      await adapter.remove(`rooms/${roomId}/players/${nickname}`);
     },
 
     async kickPlayer(roomId, targetNickname) {

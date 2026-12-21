@@ -1,7 +1,6 @@
 {
   "rules": {
     "rooms": {
-      ".read": "auth != null",
       "$roomId": {
         ".read": "auth != null",
         ".write": "auth != null",
@@ -28,7 +27,7 @@
               ".validate": "newData.isNumber() && newData.val() <= now + 60000"
             },
             "avatar": {
-              ".validate": "newData.isString() && newData.val().length <= 10"
+              ".validate": "newData.isString() && newData.val().length <= 64"
             },
             "avatarColor": {
               ".validate": "newData.isString() && newData.val().length <= 100"
@@ -40,7 +39,7 @@
               ".validate": "newData.isNumber() || newData.val() === null"
             },
             "uid": {
-              ".validate": "newData.isString() && newData.val() === auth.uid"
+              ".validate": "newData.isString() && (!data.exists() ? newData.val() === auth.uid : newData.val() === data.val())"
             }
           }
         },

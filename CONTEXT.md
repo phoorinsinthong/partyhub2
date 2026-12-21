@@ -23,4 +23,4 @@ Party Hub is a real-time multiplayer party game platform.
 
 - **Thai UI**: All user-facing text must be in Thai.
 - **Anonymous Auth**: Users are not required to create accounts.
-- **Ephemeral Rooms**: Rooms and their data are cleaned up periodically.
+- **Ephemeral Rooms**: Rooms have no backend cron; a Room is deleted when its last Player leaves (from either the Lobby or mid-Game). When the Host leaves while other Players remain, Host authority hands over automatically to the earliest-joined online Player.

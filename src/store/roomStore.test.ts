@@ -151,4 +151,43 @@ describe('RoomStore (via InMemoryRoomAdapter)', () => {
     expect(adapter.data.rooms.HOST.players.Bob.isHost).toBe(true);
     expect(adapter.data.rooms.HOST.players.Alice.isHost).toBe(false);
   });
+
+  it('leaveSeat hands Host to the next online Player instead of deleting the room, and deletes only when the last Player leaves', async () => {
+    const now = Date.now();
+    const adapter = createInMemoryRoomAdapter({
+      rooms: {
+        KEEP: {
+          host: 'Alice',
+          status: 'waiting',
+          createdAt: now,
+          players: {
+            Alice: { name: 'Alice', isHost: true, online: true, joinedAt: now, uid: 'uid-alice' },
+            Offline: { name: 'Offline', isHost: false, online: false, joinedAt: now + 1, uid: 'uid-off' },
+            Bob: { name: 'Bob', isHost: false, online: true, joinedAt: now + 2, uid: 'uid-bob' },
+          },
+        },
+        SOLO: {
+          host: 'Solo',
+          status: 'playing',
+          createdAt: now,
+          currentGame: 'drinking',
+          players: {
+            Solo: { name: 'Solo', isHost: true, online: true, joinedAt: now, uid: 'uid-solo' },
+          },
+        },
+      },
+    });
+    const store = createRoomStore(adapter);
+
+    // Host leaves while Bob is online -> Bob becomes Host, Alice's seat is removed, room survives
+    await store.leaveSeat('KEEP', 'Alice', true);
+    expect(adapter.data.rooms.KEEP).toBeDefined();
+    expect(adapter.data.rooms.KEEP.host).toBe('Bob');
+    expect(adapter.data.rooms.KEEP.players.Alice).toBeUndefined();
+    expect(adapter.data.rooms.KEEP.players.Bob.isHost).toBe(true);
+
+    // Non-host flag passed (e.g., from useGameLeave) when last player leaves -> room is deleted cleanly
+    await store.leaveSeat('SOLO', 'Solo', false);
+    expect(adapter.data.rooms.SOLO).toBeUndefined();
+  });
 });
