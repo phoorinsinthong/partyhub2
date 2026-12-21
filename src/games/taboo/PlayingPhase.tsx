@@ -22,6 +22,20 @@ interface PlayingPhaseProps {
   sortedScores: [string, unknown][];
 }
 
+const FoulButton: React.FC<{ onClick: () => void; label: string; className?: string }> = ({
+  onClick,
+  label,
+  className = '',
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`w-full min-h-[44px] py-3 rounded-2xl border border-red-500/40 bg-red-500/10 text-red-400 text-xs font-black uppercase tracking-widest hover:bg-red-500/20 active:scale-[0.98] transition-all ${className}`}
+  >
+    {label}
+  </button>
+);
+
 export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
   renderErrorToast,
   t,
@@ -88,13 +102,7 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
             >
               {t('taboo.someoneCorrect')}
             </GiantButton>
-            <button
-              type="button"
-              onClick={handleTabooFoul}
-              className="w-full min-h-[44px] py-3 rounded-2xl border border-red-500/40 bg-red-500/10 text-red-400 text-xs font-black uppercase tracking-widest hover:bg-red-500/20 active:scale-[0.98] transition-all"
-            >
-              🚫 ฟาวล์! พูดคำต้องห้าม (จบตานี้ 0 คะแนน)
-            </button>
+            <FoulButton onClick={handleTabooFoul} label="🚫 ฟาวล์! พูดคำต้องห้าม (จบตานี้ 0 คะแนน)" />
           </div>
 
           {/* Guesser picker overlay */}
@@ -163,13 +171,11 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
           </div>
 
           {isHost && (
-            <button
-              type="button"
+            <FoulButton
               onClick={handleTabooFoul}
-              className="w-full max-w-[280px] min-h-[44px] py-3 rounded-2xl border border-red-500/40 bg-red-500/10 text-red-400 text-xs font-black uppercase tracking-widest hover:bg-red-500/20 active:scale-[0.98] transition-all"
-            >
-              🚫 แจ้งฟาวล์ (พูดคำต้องห้าม)
-            </button>
+              label="🚫 แจ้งฟาวล์ (พูดคำต้องห้าม)"
+              className="max-w-[280px]"
+            />
           )}
         </div>
       )}

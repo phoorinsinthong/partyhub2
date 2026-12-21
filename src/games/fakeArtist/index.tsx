@@ -10,7 +10,7 @@ import { completeGameRound } from '@/store/gameOutcome';
 import { TimerDisplay } from '@/components/game-ui';
 import { LeaveConfirmModal, NeonCard, GiantButton } from '@/components/ui';
 import { WORD_CATEGORIES, ALL_WORDS, TURN_TIME_OPTIONS, ROUNDS_OPTIONS } from './fakeArtistData';
-import { shuffle, getRandomWord } from './fakeArtistLogic';
+import { shuffle, countSyllables, findCategoryLabel } from './fakeArtistLogic';
 import { WaitingPhase, RevealPhase, DrawingPhase, VotingPhase, FakeGuessPhase, FinishedPhase } from './phases';
 
 
@@ -18,49 +18,6 @@ const PLAYER_COLORS = [
   '#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6',
   '#1abc9c', '#e67e22', '#e91e63', '#00bcd4', '#8bc34a',
 ];
-
-const findCategoryLabel = (word: string): string => {
-  if (!word) return '';
-  for (const cat of Object.values(WORD_CATEGORIES)) {
-    if (cat.words.includes(word)) return cat.label;
-  }
-  return '';
-};
-
-const countSyllables = (text: string) => {
-  if (!text) return 0;
-  const words = text.split(/[\s-]+/).filter(Boolean);
-  let total = 0;
-  for (const w of words) {
-    // Handle English words
-    if (/^[a-zA-Z]+$/.test(w)) {
-      const engVowels = w.match(/[aeiouyAEIOUY]+/g);
-      total += engVowels ? engVowels.length : 1;
-      continue;
-    }
-
-    let temp = w;
-    // 1. Group Thai vowel clusters that count as 1 syllable
-    temp = temp.replace(/เ[ก-ฮ]{1,2}ีย/g, 'A'); // เ-ีย
-    temp = temp.replace(/เ[ก-ฮ]{1,2}ือ/g, 'A'); // เ-ือ
-    temp = temp.replace(/เ[ก-ฮ]{1,2}า/g, 'A');  // เ-า
-    temp = temp.replace(/[ก-ฮ]{1,2}ัว/g, 'A');   // -ัว (เช่น กลัว)
-    // Tone-marked implicit-vowel syllable (e.g. ส้ม, ต้ม, ร่ม) has consonant + tone mark + coda consonant
-    temp = temp.replace(/(?<![เแโใไ])[ก-ฮ][่-๋][ก-ฮ](?![ะ-ู])/g, 'A');
-
-    // 2. Count visible Thai vowels + grouped markers (A) + ฤ
-    const vowels = temp.match(/(?:A|\u0E30|\u0E31|\u0E32|\u0E33|\u0E34|\u0E35|\u0E36|\u0E37|\u0E38|\u0E39|\u0E40|\u0E41|\u0E42|\u0E43|\u0E44|\u0E45|\u0E47|\u0E4D|\u0E24)/g) || [];
-    let count = vowels.length;
-
-    // 3. Handle implicit vowels (no visible vowels)
-    if (count === 0 && w.length > 0) {
-      const clean = w.replace(/[ก-ฮ]์/g, '').replace(/[\u0E01-\u0E2E](?:\u0E30|\u0E31|\u0E32|\u0E33|\u0E34|\u0E35|\u0E36|\u0E37|\u0E38|\u0E39|\u0E40|\u0E41|\u0E42|\u0E43|\u0E44|\u0E47|\u0E4D)์/g, '');
-      count = Math.max(1, clean.length - 1);
-    }
-    total += count;
-  }
-  return total;
-};
 
 const FakeArtist: React.FC = () => {
   const { roomId, roomData, userNickname, isHost } = useGame();
@@ -115,6 +72,7 @@ const FakeArtist: React.FC = () => {
   const isMyTurn = currentPlayer === userNickname;
   const iAmFakeArtist = fakeArtist === userNickname;
   const secretSyllables = countSyllables(secretWord);
+  const secretCategory = findCategoryLabel(secretWord);
 
   const { runGuarded: runAdvance } = useActionGuard(`${phase}:${currentRound}`);
   const { runGuarded: runFakeGuess } = useActionGuard(phase);
@@ -575,7 +533,7 @@ const FakeArtist: React.FC = () => {
       {phase === 'reveal' && (
         <RevealPhase
           iAmFakeArtist={iAmFakeArtist}
-          secretCategory={findCategoryLabel(secretWord)}
+          secretCategory={secretCategory}
           secretSyllables={secretSyllables}
           secretWord={secretWord}
           colorMap={colorMap}
@@ -595,7 +553,7 @@ const FakeArtist: React.FC = () => {
           timeLeft={timeLeft}
           turnTime={turnTime}
           iAmFakeArtist={iAmFakeArtist}
-          secretCategory={findCategoryLabel(secretWord)}
+          secretCategory={secretCategory}
           secretWord={secretWord}
           secretSyllables={secretSyllables}
           currentPlayer={currentPlayer}
@@ -631,7 +589,7 @@ const FakeArtist: React.FC = () => {
       {phase === 'fake_guess' && (
         <FakeGuessPhase
           fakeArtist={fakeArtist}
-          secretCategory={findCategoryLabel(secretWord)}
+          secretCategory={secretCategory}
           secretSyllables={secretSyllables}
           iAmFakeArtist={iAmFakeArtist}
           guessInput={guessInput}

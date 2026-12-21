@@ -53,7 +53,7 @@ export const PlayingPhase: React.FC<PlayingPhaseProps> = ({
       {renderErrorToast()}
       
       <EpicPopup
-        isOpen={!!gameData.spyRevealing}
+        isOpen={!!gameData.spyRevealing && gameData.spyRevealing !== nickname}
         title="SPY REVEALED"
         subtitle={`"${gameData.spyRevealing}" กำลังทายสถานที่...`}
         type="danger"

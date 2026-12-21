@@ -391,4 +391,29 @@ describe('All 18 Games — Live Render & Multiplayer Integration Suite', () => {
     expect(gd.currentStatement).toBeTruthy();
     expect(gd.usedStatements).toContain(gd.currentStatement);
   });
+
+  it('Taboo: foul button ends playing round immediately with roundResult=foul and 0 points', async () => {
+    const adapter = await mountGame('taboo', 'Host', {
+      phase: 'playing',
+      describerOrder: ['Host', 'Alice', 'Bob', 'Charlie'],
+      currentDescriberIndex: 0,
+      round: 1,
+      totalRounds: 4,
+      scores: { Host: 0, Alice: 0, Bob: 0, Charlie: 0 },
+      currentCard: { word: 'เทนนิส', taboo: ['ลูกบอล', 'แร็กเก็ต'] },
+      timerEnd: Date.now() + 60000,
+    });
+
+    const foulBtn = findButton(/ฟาวล์/);
+    expect(foulBtn).toBeDefined();
+    await act(async () => {
+      foulBtn!.click();
+    });
+    await waitFor(async () => (await adapter.get<any>('rooms/TEST/gameData')).value?.phase === 'roundEnd', 2000);
+
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(gd.phase).toBe('roundEnd');
+    expect(gd.roundResult).toBe('foul');
+    expect(gd.scores.Host).toBe(0);
+  });
 });

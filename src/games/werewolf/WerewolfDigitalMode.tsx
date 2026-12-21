@@ -516,7 +516,7 @@ export const WerewolfDigitalMode: React.FC = () => {
 
                   return (
                     <div className="space-y-4">
-                      <p className="text-[11px] font-black text-indigo-300 uppercase tracking-widest flex items-center gap-2">🧹 ถึงตาคุณแล้ว — เลือกใช้ยา:</p>
+                      <p className="text-[11px] font-black text-indigo-300 uppercase tracking-widest flex items-center gap-2">🌙 ถึงตาคุณแล้ว — เลือกใช้ยา:</p>
                       {!healUsed && potionSection('heal', '🧪 ยาชุบชีวิต (ช่วยคนที่ถูกหมาป่าฆ่า)', healUsed)}
                       {!poisonUsed && potionSection('poison', '☠️ ยาพิษ (ฆ่า 1 คน)', poisonUsed)}
                     </div>

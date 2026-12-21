@@ -136,7 +136,7 @@ describe('Werewolf Role Abilities (TDD)', () => {
     });
   });
 
-  describe('Hunter', () => {
+  describe('Hunter & Lovers Night Resolution', () => {
     it('should set hunterPending when hunter dies', () => {
       const players = {
         'Alice': { role: 'hunter', isAlive: true },
@@ -147,6 +147,22 @@ describe('Werewolf Role Abilities (TDD)', () => {
       const result = handleDeathSideEffects('Alice', gameState);
       expect(result.players['Alice'].isAlive).toBe(false);
       expect(result.hunterPending).toBe('Alice');
+    });
+
+    it('includes chained Lover deaths in finalEliminated during resolveNightActions', () => {
+      const players = {
+        'Alice': { role: 'villager', isAlive: true },
+        'Bob': { role: 'seer', isAlive: true },
+        'Wolf': { role: 'werewolf', isAlive: true },
+      };
+      const result = resolveNightActions(
+        { werewolfTarget: 'Alice' },
+        { players, lovers: { player1: 'Alice', player2: 'Bob' } }
+      );
+      expect(result.players['Alice'].isAlive).toBe(false);
+      expect(result.players['Bob'].isAlive).toBe(false);
+      expect(result.finalEliminated).toContain('Alice');
+      expect(result.finalEliminated).toContain('Bob');
     });
   });
 });

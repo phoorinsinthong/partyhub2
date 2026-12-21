@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { shuffle, countSyllables, getRandomWord } from './fakeArtistLogic';
+import { shuffle, countSyllables, findCategoryLabel, getRandomWord } from './fakeArtistLogic';
 import { WORD_CATEGORIES, ALL_WORDS } from './fakeArtistData';
 
 describe('FakeArtist Logic', () => {
@@ -23,8 +23,18 @@ describe('FakeArtist Logic', () => {
       expect(countSyllables('')).toBe(0);
     });
 
-    it('returns at least 1 for any non-empty word', () => {
-      expect(countSyllables('แมว')).toBeGreaterThanOrEqual(1);
+    it('returns at least 1 for any non-empty word and counts Thai tone-marked syllables accurately', () => {
+      expect(countSyllables('แมว')).toBe(1);
+      expect(countSyllables('ส้มตำ')).toBe(2);
+      expect(countSyllables('พิซซ่า')).toBe(2);
+    });
+  });
+
+  describe('findCategoryLabel', () => {
+    it('finds Thai category label for catalog words and returns empty string for unknown words', () => {
+      expect(findCategoryLabel('พิซซ่า')).toBe('อาหาร');
+      expect(findCategoryLabel('ส้มตำ')).toBe('อาหาร');
+      expect(findCategoryLabel('คำที่ไม่มีในระบบ')).toBe('');
     });
   });
 

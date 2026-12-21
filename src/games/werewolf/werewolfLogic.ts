@@ -107,6 +107,12 @@ export function resolveNightActions(nightActions, gameState) {
     killedTonight.add(witchPoison);
   }
 
+  const beforeAlive = new Set(
+    Object.entries(players)
+      .filter(([, p]: [string, any]) => p?.isAlive !== false && p?.role !== 'gm')
+      .map(([name]) => name)
+  );
+
   // Apply deaths and side effects
   const killedList = Array.from(killedTonight);
   killedList.forEach(name => {
@@ -114,6 +120,9 @@ export function resolveNightActions(nightActions, gameState) {
     players = result.players;
     hunterPending = result.hunterPending;
   });
+
+  // Include chained deaths (e.g., Lover dying of heartbreak) in the morning summary
+  const allEliminated = Array.from(beforeAlive).filter((name) => players[name]?.isAlive === false);
 
   // 3. Status Effects
   if (spellcasterTarget && spellcasterTarget !== 'skip') {
@@ -129,7 +138,7 @@ export function resolveNightActions(nightActions, gameState) {
 
   return { 
     players, 
-    finalEliminated: killedList.length > 0 ? killedList : null,
+    finalEliminated: allEliminated.length > 0 ? allEliminated : null,
     hunterPending 
   };
 }

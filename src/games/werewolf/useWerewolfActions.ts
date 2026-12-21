@@ -77,7 +77,9 @@ export const useWerewolfActions = () => {
           : { playerName: '', reason: 'night_safe' },
     };
 
-    const winTeam = checkWinCondition(nightResult.players);
+    // If a Hunter died overnight, let them take their revenge shot during Day
+    // before declaring a winner (resolveHunterRevenge checks win condition after the shot).
+    const winTeam = nightResult.hunterPending ? null : checkWinCondition(nightResult.players);
     if (winTeam) {
       updates.phase = 'result';
       updates.winnerTeam = winTeam;

@@ -37,7 +37,7 @@ const Taboo = () => {
   const { runGuarded: runAdvance } = useActionGuard(resetKey);
   const { runGuarded: runSkip } = useActionGuard(resetKey);
   const { runGuarded: runConfirm } = useActionGuard(resetKey);
-  const { runGuarded: runCorrectGuess } = useActionGuard(resetKey);
+  const { runGuarded: runRoundEnd } = useActionGuard(resetKey);
   const { runGuarded: runStartGame } = useActionGuard(resetKey);
 
   const { requestLeave, confirmLeave, cancelLeave, showConfirm } = useGameLeave(roomId, userNickname || '');
@@ -233,8 +233,13 @@ const Taboo = () => {
 
   // ─── Describer: Handle correct guess ───
   const handleCorrectGuess = async (guesserName: string) => {
-    if (!isDescriber || !currentCard) return;
-    await runCorrectGuess(async () => {
+    if (!isDescriber || !currentCard || phase !== 'playing' || !roomId) return;
+    await runRoundEnd(async () => {
+      const claim = await roomStore.adapter.runTransaction<string>(
+        `rooms/${roomId}/gameData/phase`,
+        (cur) => (cur === 'playing' ? 'roundEnd' : undefined)
+      );
+      if (!claim.committed) return;
       feedback('correctGuess');
       setShowGuesserPicker(false);
       await safeUpdate(`rooms/${roomId}/gameData`, {
@@ -251,8 +256,13 @@ const Taboo = () => {
 
   // ─── Describer or Host: Taboo foul (spoke a forbidden word) ───
   const handleTabooFoul = async () => {
-    if ((!isDescriber && !isHost) || !currentCard || phase !== 'playing') return;
-    await runCorrectGuess(async () => {
+    if ((!isDescriber && !isHost) || !currentCard || phase !== 'playing' || !roomId) return;
+    await runRoundEnd(async () => {
+      const claim = await roomStore.adapter.runTransaction<string>(
+        `rooms/${roomId}/gameData/phase`,
+        (cur) => (cur === 'playing' ? 'roundEnd' : undefined)
+      );
+      if (!claim.committed) return;
       feedback('wrong');
       setShowGuesserPicker(false);
       await safeUpdate(`rooms/${roomId}/gameData`, {
