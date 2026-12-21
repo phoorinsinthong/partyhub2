@@ -143,37 +143,58 @@ export function createRoomStore(adapter: RoomAdapter): RoomStore {
       }
     },
 
-    async leaveSeat(roomId, nickname, isHost) {
-      const snap = await adapter.get<RoomData>(`rooms/${roomId}`);
-      if (!snap.exists || !snap.value) return;
+    async leaveSeat(roomId, nickname) {
+      await adapter.runTransaction<RoomData | null>(`rooms/${roomId}`, (current) => {
+        if (!current) return undefined;
 
-      const room = snap.value;
-      const remaining = Object.entries(room.players || {}).filter(([name]) => name !== nickname);
-
-      // Last player leaving from either Lobby or mid-game deletes the ephemeral room cleanly.
-      if (remaining.length === 0) {
-        await adapter.remove(`rooms/${roomId}`);
-        return;
-      }
-
-      // If the departing player is Host, hand Host authority to the earliest-joined online
-      // player (or earliest remaining player if all are temporarily offline) so the room survives.
-      if (isHost || room.host === nickname) {
+        const players = current.players || {};
+        const remaining = Object.entries(players).filter(([name]) => name !== nickname);
         const onlineRemaining = remaining.filter(([, seat]) => seat?.online !== false);
-        const candidates = onlineRemaining.length > 0 ? onlineRemaining : remaining;
-        candidates.sort((a, b) => (a[1]?.joinedAt ?? Number.MAX_SAFE_INTEGER) - (b[1]?.joinedAt ?? Number.MAX_SAFE_INTEGER));
-        const [nextHost] = candidates[0];
+        const wasHost = current.host === nickname;
 
-        await adapter.update(`rooms/${roomId}`, {
-          host: nextHost,
-          hostDisconnectedAt: null,
-          [`players/${nextHost}/isHost`]: true,
-          [`players/${nickname}`]: null,
-        });
-        return;
-      }
+        // Delete the ephemeral room when the last player leaves, or when the Host leaves
+        // with only offline ghost seats remaining (no backend cron to clean ghosts).
+        if (remaining.length === 0 || (wasHost && onlineRemaining.length === 0)) {
+          return null;
+        }
 
-      await adapter.remove(`rooms/${roomId}/players/${nickname}`);
+        const nextPlayers: RoomData['players'] = {};
+        for (const [name, seat] of remaining) {
+          nextPlayers[name] = { ...seat };
+        }
+
+        if (wasHost) {
+          onlineRemaining.sort(
+            (a, b) =>
+              (a[1]?.joinedAt ?? Number.MAX_SAFE_INTEGER) -
+              (b[1]?.joinedAt ?? Number.MAX_SAFE_INTEGER)
+          );
+          const [nextHost] = onlineRemaining[0];
+          nextPlayers[nextHost] = { ...nextPlayers[nextHost], isHost: true };
+
+          const nextRoom: RoomData = {
+            ...current,
+            host: nextHost,
+            players: nextPlayers,
+          };
+          delete nextRoom.hostDisconnectedAt;
+
+          // Never promote an active player into GM mid-round during moderator-led games
+          // (would leak secret roles/words); safely return the room to Lobby instead.
+          if (current.status === 'playing' && GM_GAMES.includes(current.currentGame)) {
+            nextRoom.status = 'waiting';
+            delete nextRoom.gameData;
+            delete nextRoom.drawingStrokes;
+          }
+
+          return nextRoom;
+        }
+
+        return {
+          ...current,
+          players: nextPlayers,
+        };
+      });
     },
 
     async kickPlayer(roomId, targetNickname) {

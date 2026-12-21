@@ -190,4 +190,53 @@ describe('RoomStore (via InMemoryRoomAdapter)', () => {
     await store.leaveSeat('SOLO', 'Solo', false);
     expect(adapter.data.rooms.SOLO).toBeUndefined();
   });
+
+  it('leaveSeat returns GM_GAMES to Lobby when Host leaves mid-game and deletes ghost-only rooms', async () => {
+    const now = Date.now();
+    const adapter = createInMemoryRoomAdapter({
+      rooms: {
+        WOLF: {
+          host: 'GM',
+          status: 'playing',
+          createdAt: now,
+          currentGame: 'werewolf',
+          gameData: { wwData: { players: { Bob: { role: 'werewolf' } } } },
+          players: {
+            GM: { name: 'GM', isHost: true, online: true, joinedAt: now, uid: 'uid-gm' },
+            Bob: { name: 'Bob', isHost: false, online: true, joinedAt: now + 1, uid: 'uid-bob' },
+          },
+        },
+        GHOST: {
+          host: 'Host',
+          status: 'waiting',
+          createdAt: now,
+          players: {
+            Host: { name: 'Host', isHost: true, online: true, joinedAt: now, uid: 'uid-host' },
+            Stale: { name: 'Stale', isHost: false, online: false, joinedAt: now + 1, uid: 'uid-stale' },
+          },
+        },
+      },
+    });
+    const store = createRoomStore(adapter);
+
+    // GM leaves mid-round -> Bob becomes Host, room resets to waiting & clears secret gameData
+    await store.leaveSeat('WOLF', 'GM', false);
+    expect(adapter.data.rooms.WOLF.host).toBe('Bob');
+    expect(adapter.data.rooms.WOLF.status).toBe('waiting');
+    expect(adapter.data.rooms.WOLF.gameData).toBeUndefined();
+    expect(adapter.data.rooms.WOLF.players.GM).toBeUndefined();
+
+    // Host leaves when only offline ghosts remain -> room is deleted cleanly
+    await store.leaveSeat('GHOST', 'Host', true);
+    expect(adapter.data.rooms.GHOST).toBeUndefined();
+
+    // InMemoryRoomAdapter mirrors firebase-rules.json: rejects avatar > 64 and uid overwrite
+    adapter.authUid = 'uid-eve';
+    await expect(
+      adapter.update('rooms/WOLF/players/Bob', { uid: 'uid-eve' })
+    ).rejects.toThrow(/uid cannot be overwritten/);
+    await expect(
+      adapter.update('rooms/WOLF/players/Bob', { avatar: 'x'.repeat(65) })
+    ).rejects.toThrow(/invalid avatar length/);
+  });
 });

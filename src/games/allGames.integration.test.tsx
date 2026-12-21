@@ -136,6 +136,7 @@ describe('All 18 Games — Live Render & Multiplayer Integration Suite', () => {
         await new Promise((r) => setTimeout(r, 20));
       });
     }
+    throw new Error(`waitFor timed out after ${timeoutMs}ms`);
   }
 
   async function mountGame(gameId: string, nickname = 'Host', initialGameData: Record<string, unknown> = {}) {

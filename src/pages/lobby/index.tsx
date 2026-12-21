@@ -200,7 +200,7 @@ const Lobby: React.FC = () => {
       <div className="flex-between py-2 mb-2 gap-2">
         <button className="btn py-2 px-3.5 min-h-[44px] text-[13px] bg-slate-800 border-slate-700 text-slate-300 hover:text-white" onClick={handleLeaveRoom}>
           <ArrowLeft size={16} />
-          {isHost ? 'ปิดห้อง' : 'ออก'}
+          {isHost && playersList.length <= 1 ? 'ปิดห้อง' : 'ออก'}
         </button>
 
         <div className="flex items-center gap-2">

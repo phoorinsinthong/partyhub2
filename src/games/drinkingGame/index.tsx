@@ -25,6 +25,28 @@ const DEFAULT_RULES: Record<string, string> = {
   'K': "King's Cup — ดื่มทั้งแก้ว!",
 };
 
+function buildShuffledDeck() {
+  const suits = ['hearts', 'diamonds', 'clubs', 'spades'];
+  const vals = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  const d: Array<{ s: string; v: string; id: string }> = [];
+  suits.forEach((s) => vals.forEach((v) => d.push({ s, v, id: `${v}-${s}-${Math.random()}` })));
+  for (let i = d.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [d[i], d[j]] = [d[j], d[i]];
+  }
+  return d;
+}
+
+function createFreshDeckPayload(by: string | null, type: 'init' | 'reset') {
+  return {
+    deck: buildShuffledDeck(),
+    drawnCards: [],
+    currentCard: null,
+    turnIndex: 0,
+    lastAction: { type, by, time: Date.now() },
+  };
+}
+
 const DrinkingGame: React.FC = () => {
   const { roomId, roomData, userNickname, isHost } = useGame();
   const { safeUpdate, errorMsg } = useGameUpdate(roomId);
@@ -58,40 +80,16 @@ const DrinkingGame: React.FC = () => {
     }
   }, []);
 
-  const buildShuffledDeck = () => {
-    const suits = ['hearts', 'diamonds', 'clubs', 'spades'];
-    const vals = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-    const d: any[] = [];
-    suits.forEach((s) => vals.forEach((v) => d.push({ s, v, id: `${v}-${s}-${Math.random()}` })));
-    for (let i = d.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [d[i], d[j]] = [d[j], d[i]];
-    }
-    return d;
-  };
-
   useEffect(() => {
     if (isHost && roomId && deck.length === 0 && drawnCards.length === 0) {
-      roomStore.patchGameData(roomId, {
-        deck: buildShuffledDeck(),
-        drawnCards: [],
-        currentCard: null,
-        turnIndex: 0,
-        lastAction: { type: 'init', by: userNickname, time: Date.now() },
-      });
+      void roomStore.patchGameData(roomId, createFreshDeckPayload(userNickname, 'init'));
     }
   }, [isHost, roomId, deck.length, drawnCards.length, userNickname]);
 
   const resetGame = async () => {
     if (!isHost || !roomId) return;
     vibrateMedium();
-    await safeUpdate(`rooms/${roomId}/gameData`, {
-      deck: buildShuffledDeck(),
-      drawnCards: [],
-      currentCard: null,
-      turnIndex: 0,
-      lastAction: { type: 'reset', by: userNickname, time: Date.now() },
-    });
+    await roomStore.patchGameData(roomId, createFreshDeckPayload(userNickname, 'reset'));
   };
 
   // Show the rule popup to everyone except the drawer when a NEW card lands in

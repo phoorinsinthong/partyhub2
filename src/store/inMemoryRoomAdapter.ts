@@ -127,12 +127,17 @@ export function createInMemoryRoomAdapter(initialData: Record<string, any> = {})
         if (p.joinedAt !== undefined && (typeof p.joinedAt !== 'number' || p.joinedAt > now + 60000)) {
           throw new Error(`PERMISSION_DENIED: invalid joinedAt for ${pName}`);
         }
-        if (
-          p.uid !== undefined &&
-          oldRoom?.players?.[pName]?.uid !== p.uid &&
-          (typeof p.uid !== 'string' || p.uid !== authUid)
-        ) {
-          throw new Error(`PERMISSION_DENIED: uid mismatch for ${pName}`);
+        if (p.avatar !== undefined && (typeof p.avatar !== 'string' || p.avatar.length > 64)) {
+          throw new Error(`PERMISSION_DENIED: invalid avatar length for ${pName}`);
+        }
+        const prevUid = oldRoom?.players?.[pName]?.uid;
+        if (p.uid !== undefined) {
+          if (prevUid !== undefined && p.uid !== prevUid) {
+            throw new Error(`PERMISSION_DENIED: uid cannot be overwritten for ${pName}`);
+          }
+          if (prevUid === undefined && (typeof p.uid !== 'string' || p.uid !== authUid)) {
+            throw new Error(`PERMISSION_DENIED: uid mismatch for ${pName}`);
+          }
         }
       }
     }
