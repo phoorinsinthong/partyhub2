@@ -45,7 +45,7 @@
 ## 4. Automated Verification Results
 - **Linter (`npm run lint`)**: 0 errors, 0 warnings.
 - **Static Checks**: `npm run check:smoke` OK; `npm run check:games` OK (`18 selectable games`, `gameCatalog=gameRegistry`).
-- **Unit & Integration Tests (`npm test -- --run`)**: **19 test files / 113 tests passed**, including:
+- **Unit & Integration Tests (`npm test -- --run`)**: **20 test files / 122 tests passed**, including:
   - Live component mount of all 18 games (`src/games/allGames.integration.test.tsx`)
   - Interactive end-to-end flows (`pokdeng`, `blackjack`, `poker`, `slaves`, `target`, `wordbomb`, `werewolf`, `mathrace`, `quiz`, `spyfall`, `neverhaveiever`)
   - Lobby Game Library search, category filtering, empty state, and min-player gating (`src/pages/lobby/GameSelector.test.tsx`)
@@ -54,12 +54,13 @@
 
 ---
 
-## 5. Live Browser QA Verification (Google Chrome)
-Executed live against `https://phoorinsinthong.github.io/partyhub2/` (`commit c8d611e`, real Firebase RTDB multiplayer room, after clearing cached Service Worker):
-- **Desktop (`1280×800`)**: **PASS** — Homepage badge shows `18 เกมปาร์ตี้พร้อมเล่น`, zero broken images, zero horizontal overflow (`scrollWidth <= innerWidth`).
-- **Lobby Game Library**: **PASS** — Search (`#game-library-search`), 5 Category Filter tabs, Empty State reset, and `หมาป่า ขั้นต่ำ 5 คน` all verified live.
-- **Live Game Flows (`pokdeng`, `mathrace`, `drinking`, `spyfall`, `wordbomb`)**: **PASS** — 0 console errors, 0 page errors, 0 failed network requests.
-- **Mobile (`390×844`, `dpr: 2`, touch)**: **PASS** — No horizontal overflow (`390 <= 390`), 0 clipped buttons, Lobby Kick & Host Transfer buttons verified at `32×32px`.
+## 5. Live Browser QA Verification (Google Chrome — 18/18 Games Verified)
+Executed live against `https://phoorinsinthong.github.io/partyhub2/` across real multi-player Firebase RTDB rooms (3–5 isolated browser contexts) with **0 console errors** and **0 page errors**:
+- **Desktop (`1280×800`) & Mobile (`390×844`)**: **PASS** — Homepage badge `18 เกมปาร์ตี้พร้อมเล่น`, zero broken images, zero horizontal overflow (`390 <= 390`), Lobby Search + 5 Category Filter tabs + Empty State, Kick/Host Transfer touch targets `32×32px`.
+- **บอร์ดเกม & บลัฟ (6/6 PASS)**: `spyfall` (anti-peek location drawer CTA + caught-spy copy), `werewolf` (night-kill resolution, sealed `HoldToRevealCard` secrecy, GM Thai TTS narrator, end-screen lobby return), `twentyquestions` (Insider reveal category + scoring), `drawing` (live stroke + Thai hint + in-person quick-award), `fakeartist` (category + syllable hints + stroke-by-stroke Replay), `taboo` (skip + Taboo foul button).
+- **คาสิโน & การ์ด (4/4 PASS)**: `pokdeng` (Pok 9/Deng zero-sum chips), `poker` (10/20 blinds, rotating dealer, Showdown straight comparison), `slaves` (52-card deal, 3♣ lead, Thai no-straight rule, table clear), `blackjack` (Host vs AI Dealer, Soft/Hard Ace, sticky controls) — plus redundant double headers removed.
+- **ปาร์ตี้ & วงเหล้า (5/5 PASS)**: `drinking`, `truthordare`, `wordbomb` (Mystery Fuse + Host Plays), `neverhaveiever`, `wouldyourather`.
+- **ลับสมอง & ประลองปัญญา (3/3 PASS)**: `quiz`, `mathrace` (in-app mobile keypad + early reveal), `target` (auto-picked fair target `[15..85]`).
 
 ---
 

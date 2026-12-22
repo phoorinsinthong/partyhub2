@@ -183,7 +183,7 @@ const PlayingPhase: React.FC<PlayingPhaseProps> = ({
             <span className="text-[12px] font-black text-amber-500 uppercase tracking-widest animate-pulse">{t('quiz.alreadyAnswered')}</span>
           </div>
         ) : (
-           <div className="flex items-center justify-center gap-2 py-4 opacity-0 pointer-events-none">Placeholder</div>
+           <div aria-hidden="true" className="flex items-center justify-center gap-2 py-4 opacity-0 pointer-events-none select-none">&nbsp;</div>
         )}
       </div>
 

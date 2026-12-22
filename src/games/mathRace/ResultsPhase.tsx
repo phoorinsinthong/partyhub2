@@ -35,7 +35,7 @@ export const ResultsPhase: React.FC<ResultsPhaseProps> = ({
           animate={{ opacity: 1, y: 0 }}
           className="p-8 text-center bg-slate-900 border border-slate-700 rounded-3xl mx-2 shadow-[0_0_30px_rgba(0,0,0,0.5)] mt-4"
         >
-          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3">{t('taboo.secretWordWas')}</p>
+          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3">คำตอบคือ</p>
           <p className="font-black text-[56px] text-purple-400 drop-shadow-[0_0_15px_rgba(168,85,247,0.6)] font-mono">{currentQ.answer}</p>
           <p className="text-[14px] font-black uppercase tracking-widest text-slate-400 mt-2 font-mono">{currentQ.question}</p>
         </motion.div>
