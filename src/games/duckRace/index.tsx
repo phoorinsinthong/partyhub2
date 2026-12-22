@@ -89,10 +89,12 @@ const DuckRace: React.FC<{ soloMode?: boolean }> = ({ soloMode = false }) => {
     const frames = activeRace.simulation.frames;
     if (!frames || frames.length === 0) return;
 
-    setIsRacing(true);
-    setFrameIdx(0);
-    setLiveEvent('🏁 ปล่อยตัวแล้ว! ลุยยย!');
-    setAnnouncedWinner(null);
+    const startTimer = window.setTimeout(() => {
+      setIsRacing(true);
+      setFrameIdx(0);
+      setLiveEvent('🏁 ปล่อยตัวแล้ว! ลุยยย!');
+      setAnnouncedWinner(null);
+    }, 0);
 
     let step = 0;
     const interval = window.setInterval(() => {
@@ -117,7 +119,10 @@ const DuckRace: React.FC<{ soloMode?: boolean }> = ({ soloMode = false }) => {
       }
     }, 170);
 
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearInterval(interval);
+    };
   }, [activeRace, ttsEnabled]);
 
   const handleStartRace = () => {

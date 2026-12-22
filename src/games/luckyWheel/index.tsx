@@ -126,14 +126,18 @@ const LuckyWheel: React.FC<{ soloMode?: boolean }> = ({ soloMode = false }) => {
     lastSpinIdRef.current = activeSpin.id;
     clearTimers();
 
-    setIsSpinning(true);
-    setTrollBanner(false);
-    setAnnouncedWinner(null);
-
     const firstStop = activeSpin.trollFakeout
       ? activeSpin.targetRotation - activeSpin.nudgeDeg
       : activeSpin.targetRotation;
-    setRotation(firstStop);
+
+    timersRef.current.push(
+      window.setTimeout(() => {
+        setIsSpinning(true);
+        setTrollBanner(false);
+        setAnnouncedWinner(null);
+        setRotation(firstStop);
+      }, 0)
+    );
 
     // Schedule decelerating suspense ticks over ~3.4s
     const tickSchedule = [120, 240, 380, 540, 720, 930, 1180, 1460, 1780, 2140, 2550, 3000];

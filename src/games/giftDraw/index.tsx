@@ -119,8 +119,12 @@ const GiftDraw: React.FC<{ soloMode?: boolean }> = ({ soloMode = false }) => {
     lastDrawIdRef.current = latestDraw.id;
     clearTimers();
 
-    setIsShaking(true);
-    setShownDraw(null);
+    timersRef.current.push(
+      window.setTimeout(() => {
+        setIsShaking(true);
+        setShownDraw(null);
+      }, 0)
+    );
 
     [150, 320, 500, 700, 920, 1180].forEach((ms, i) => {
       timersRef.current.push(window.setTimeout(() => playSuspenseTick(640 + i * 50), ms));
