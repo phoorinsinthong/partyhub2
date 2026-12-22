@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useGameLeave, useGameUpdate } from '@/hooks';
+import { useGameUpdate } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
 import { createDeck, shuffleDeck } from '@/utils/cards';
 import { roomStore } from '@/store';
@@ -18,7 +18,6 @@ const BIG_BLIND = 20;
 const Poker: React.FC = () => {
   const { roomId, roomData, userNickname, isHost } = useGame();
   const { safeUpdate, errorMsg } = useGameUpdate(roomId);
-  const { confirmLeave, cancelLeave, showConfirm } = useGameLeave(roomId, userNickname);
 
   const [raiseAmount, setRaiseAmount] = useState(10);
   const [localSettings] = useState({ startingChips: 1000 });
@@ -385,9 +384,6 @@ const Poker: React.FC = () => {
     return (
       <WaitingPhase
         renderErrorToast={renderErrorToast}
-        showConfirm={showConfirm}
-        confirmLeave={confirmLeave}
-        cancelLeave={cancelLeave}
         isHost={isHost}
         startGame={startGame}
       />

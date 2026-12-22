@@ -1,11 +1,8 @@
 import React from 'react';
-import { NeonCard, GiantButton, LeaveConfirmModal } from '@/components/ui';
+import { NeonCard, GiantButton } from '@/components/ui';
 
 interface Props {
   renderErrorToast: () => React.ReactNode;
-  showConfirm: boolean;
-  confirmLeave: () => void;
-  cancelLeave: () => void;
   showSettings: boolean;
   setShowSettings: (show: boolean) => void;
   isHost: boolean;
@@ -16,9 +13,6 @@ interface Props {
 
 export const WaitingPhase: React.FC<Props> = ({
   renderErrorToast,
-  showConfirm,
-  confirmLeave,
-  cancelLeave,
   showSettings,
   setShowSettings,
   isHost,
@@ -29,7 +23,6 @@ export const WaitingPhase: React.FC<Props> = ({
   return (
     <div className="flex-center flex-col gap-6 flex-1 text-center p-4 animate-fade-in bg-slate-950 text-slate-200">
       {renderErrorToast()}
-      {showConfirm && <LeaveConfirmModal onConfirm={confirmLeave} onCancel={cancelLeave} />}
       {showSettings && isHost && (
         <div
           className="fixed inset-0 z-50 flex-center p-6 bg-slate-950/80 backdrop-blur-sm"

@@ -1,22 +1,16 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { GiantButton, LeaveConfirmModal } from '@/components/ui';
+import { GiantButton } from '@/components/ui';
 
 interface Props {
   renderErrorToast: () => React.ReactNode;
-  showConfirm: boolean;
-  confirmLeave: () => void;
-  cancelLeave: () => void;
   isHost: boolean;
   startGame: () => void;
 }
 
 export const WaitingPhase: React.FC<Props> = ({
   renderErrorToast,
-  showConfirm,
-  confirmLeave,
-  cancelLeave,
   isHost,
   startGame,
 }) => {
@@ -25,7 +19,6 @@ export const WaitingPhase: React.FC<Props> = ({
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-6 py-8 animate-fade-in bg-slate-950 text-slate-200">
       {renderErrorToast()}
-      {showConfirm && <LeaveConfirmModal onConfirm={confirmLeave} onCancel={cancelLeave} />}
       <motion.div
         className="text-8xl drop-shadow-[0_0_20px_rgba(56,189,248,0.5)]"
         animate={{ y: [0, -10, 0] }}

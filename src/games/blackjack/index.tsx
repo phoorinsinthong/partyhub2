@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { useGameLeave, useGameUpdate, useDisconnectWatchdog } from '@/hooks';
+import { useGameUpdate, useDisconnectWatchdog } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +24,6 @@ const Blackjack: React.FC = () => {
   const currentTurn = gameData.currentTurn || null;
   const advancingRef = useRef(false);
 
-  const { confirmLeave, cancelLeave, showConfirm } = useGameLeave(roomId, userNickname);
   const playerNames = Object.keys(roomData?.players || {});
 
   const startGame = async () => {
@@ -243,9 +242,6 @@ const Blackjack: React.FC = () => {
     return (
       <WaitingPhase
         renderErrorToast={renderErrorToast}
-        showConfirm={showConfirm}
-        confirmLeave={confirmLeave}
-        cancelLeave={cancelLeave}
         isHost={isHost}
         startGame={startGame}
       />

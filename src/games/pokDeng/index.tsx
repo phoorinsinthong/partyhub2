@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useGameLeave, useGameUpdate, useActionGuard, DISCONNECT_WATCHDOG_GRACE_MS } from '@/hooks';
+import { useGameUpdate, useActionGuard, DISCONNECT_WATCHDOG_GRACE_MS } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
 import { completeGameRound } from '@/store/gameOutcome';
@@ -13,7 +13,6 @@ const BET_PRESETS = [50, 100, 200];
 const PokDeng: React.FC = () => {
   const { roomId, roomData, userNickname, isHost } = useGame();
   const { safeUpdate, errorMsg } = useGameUpdate(roomId);
-  const { confirmLeave, cancelLeave, showConfirm } = useGameLeave(roomId, userNickname || '');
 
   const [showSettings, setShowSettings] = useState(false);
   const [localSettings, setLocalSettings] = useState({ startingChips: 1000, betAmount: 50 });
@@ -213,9 +212,6 @@ const PokDeng: React.FC = () => {
     return (
       <WaitingPhase
         renderErrorToast={renderErrorToast}
-        showConfirm={showConfirm}
-        confirmLeave={confirmLeave}
-        cancelLeave={cancelLeave}
         showSettings={showSettings}
         setShowSettings={setShowSettings}
         isHost={isHost}

@@ -579,7 +579,6 @@ const FakeArtist: React.FC = () => {
           handleBackToLobby={handleBackToLobby}
           requestLeave={requestLeave}
           containerRef={containerRef}
-          canvasRef={canvasRef}
           canvasSize={canvasSize}
           setShowFullCanvas={setShowFullCanvas}
         />
