@@ -56,6 +56,14 @@ export const GAME_CATEGORIES: GameCategory[] = [
       { id: 'target', name: 'เลขเป้า', icon: '🎯', minPlayers: 2 },
     ],
   },
+  {
+    label: 'จับฉลาก & เกมสุ่ม',
+    games: [
+      { id: 'luckywheel', name: 'วงล้อวัดดวง', icon: '🎡', minPlayers: 1 },
+      { id: 'duckrace', name: 'แข่งเป็ดวัดดวง', icon: '🦆', minPlayers: 1 },
+      { id: 'giftdraw', name: 'จับฉลากของขวัญ', icon: '🎁', minPlayers: 1 },
+    ],
+  },
 ];
 
 export const ALL_GAMES: GameDescriptor[] = GAME_CATEGORIES.flatMap((cat) => cat.games);

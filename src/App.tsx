@@ -5,6 +5,7 @@ import { ErrorBoundary, OfflineIndicator, InstallPrompt, MagicalBackdrop, PwaUpd
 import { ThemeProvider, useKeyboardResize } from '@/hooks';
 import { GameProvider } from '@/contexts/GameContext';
 import WerewolfModerator from '@/games/werewolf/WerewolfModerator';
+import SoloRandomizerPage from '@/pages/randomizer/SoloRandomizerPage';
 import '@/index.css';
 
 function App() {
@@ -24,6 +25,8 @@ function App() {
                 <Route path="/lobby/:roomId" element={<Lobby />} />
                 <Route path="/game/:roomId" element={<GameRoom />} />
                 <Route path="/werewolf-moderator" element={<WerewolfModerator />} />
+                <Route path="/randomizer" element={<Navigate to="/randomizer/luckywheel" replace />} />
+                <Route path="/randomizer/:gameId" element={<SoloRandomizerPage />} />
                 {/* Unknown hashes (stale lastPath, typos) land home instead of a blank page */}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

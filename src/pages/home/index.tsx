@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { QrCode, X, Sparkles, Crown, Users, Zap, ShieldCheck } from 'lucide-react';
+import { QrCode, X, Sparkles, Crown, Users, Zap, ShieldCheck, Disc3, Gift, Flag } from 'lucide-react';
 import { roomStore } from '@/store';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
@@ -289,6 +289,58 @@ const Home: React.FC = () => {
           </div>
 
           {!inviteCode && <ReconnectBanner />}
+
+          {/* Quick-access Solo Randomizer Shortcut (no room required) */}
+          <div className="card-glass p-4 border border-kingdom-gold/35 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-kingdom-gold uppercase tracking-wider">
+                  เล่นด่วนไม่ต้องสร้างห้อง
+                </p>
+                <h3 className="font-display font-extrabold text-sm sm:text-base text-kingdom-cream">
+                  จับฉลาก & เกมสุ่มสายปั่น
+                </h3>
+              </div>
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-kingdom-gold/15 border border-kingdom-gold/35 text-kingdom-gold shrink-0">
+                เล่นคนเดียวได้
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  vibrateLight();
+                  navigate('/randomizer/luckywheel');
+                }}
+                className="min-h-[44px] py-2.5 px-2 rounded-xl bg-kingdom-deep/75 border border-kingdom-gold/30 hover:border-kingdom-gold/70 hover:bg-kingdom-royal/50 text-kingdom-cream text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all active:scale-95"
+              >
+                <Disc3 size={18} className="text-kingdom-gold" />
+                <span className="leading-tight text-center">วงล้อวัดดวง</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  vibrateLight();
+                  navigate('/randomizer/duckrace');
+                }}
+                className="min-h-[44px] py-2.5 px-2 rounded-xl bg-kingdom-deep/75 border border-emerald-400/30 hover:border-emerald-400/70 hover:bg-kingdom-royal/50 text-kingdom-cream text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all active:scale-95"
+              >
+                <Flag size={18} className="text-emerald-400" />
+                <span className="leading-tight text-center">แข่งเป็ด</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  vibrateLight();
+                  navigate('/randomizer/giftdraw');
+                }}
+                className="min-h-[44px] py-2.5 px-2 rounded-xl bg-kingdom-deep/75 border border-kingdom-pink/35 hover:border-kingdom-pink/70 hover:bg-kingdom-royal/50 text-kingdom-cream text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all active:scale-95"
+              >
+                <Gift size={18} className="text-kingdom-pink" />
+                <span className="leading-tight text-center">จับของขวัญ</span>
+              </button>
+            </div>
+          </div>
 
           {inviteCode && (
             <div className="card-glass p-4 border border-kingdom-gold/60 shadow-gold flex items-center justify-between gap-3">

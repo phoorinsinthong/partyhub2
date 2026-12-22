@@ -112,7 +112,7 @@ function SessionSeeder({
   return <>{children}</>;
 }
 
-describe('All 18 Games — Live Render & Multiplayer Integration Suite', () => {
+describe('All 21 Games — Live Render & Multiplayer Integration Suite', () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -495,5 +495,84 @@ describe('All 18 Games — Live Render & Multiplayer Integration Suite', () => {
       replayBtn!.click();
     });
     expect(container.textContent).toContain('เส้นที่ 1/2');
+  });
+
+  it('LuckyWheel: auto-imports room players and starts a synced spin on click', async () => {
+    const adapter = await mountGame('luckywheel', 'Host', {});
+    await waitFor(() => container.textContent?.includes('หมุนวงล้อเลย') ?? false, 2000);
+
+    const spinBtn = findButton('หมุนวงล้อเลย');
+    expect(spinBtn).toBeDefined();
+    await act(async () => {
+      spinBtn!.click();
+    });
+
+    await waitFor(
+      async () => Boolean((await adapter.get<any>('rooms/TEST/gameData')).value?.spinState?.winner),
+      2000
+    );
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(['Host', 'Alice', 'Bob', 'Charlie']).toContain(gd.spinState.winner);
+  });
+
+  it('DuckRace: allows switching First/Last mode and writes a synced race simulation', async () => {
+    const adapter = await mountGame('duckrace', 'Host', {});
+    await waitFor(() => container.textContent?.includes('ปล่อยตัวเลย') ?? false, 2000);
+
+    const lastModeBtn = findButton('หาคนเข้าบ๊วย');
+    expect(lastModeBtn).toBeDefined();
+    await act(async () => {
+      lastModeBtn!.click();
+    });
+
+    const startBtn = findButton('ปล่อยตัวเลย');
+    expect(startBtn).toBeDefined();
+    await act(async () => {
+      startBtn!.click();
+    });
+
+    await waitFor(
+      async () => Boolean((await adapter.get<any>('rooms/TEST/gameData')).value?.race?.simulation?.winner),
+      2000
+    );
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(gd.race.simulation.mode).toBe('last');
+    expect(['Host', 'Alice', 'Bob', 'Charlie']).toContain(gd.race.simulation.winner);
+  });
+
+  it('GiftDraw: supports Normal vs Chaos mode and generates zero-self-pair Secret Santa derangement', async () => {
+    const adapter = await mountGame('giftdraw', 'Host', {});
+    await waitFor(() => container.textContent?.includes('จับฉลากของขวัญ') ?? false, 2000);
+
+    // Toggle to Chaos mode
+    const chaosBtn = findButton('โหมดปั่น');
+    expect(chaosBtn).toBeDefined();
+    await act(async () => {
+      chaosBtn!.click();
+    });
+
+    // Switch to Secret Santa pair tab
+    const pairTab = findButton('จับคู่ใครให้ใคร');
+    expect(pairTab).toBeDefined();
+    await act(async () => {
+      pairTab!.click();
+    });
+
+    const genBtn = findButton('สุ่มจับคู่ใครให้ใคร');
+    expect(genBtn).toBeDefined();
+    await act(async () => {
+      genBtn!.click();
+    });
+
+    await waitFor(
+      async () => ((await adapter.get<any>('rooms/TEST/gameData')).value?.pairs?.length ?? 0) === 4,
+      2000
+    );
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(gd.pairs).toHaveLength(4);
+    for (const pair of gd.pairs) {
+      expect(pair.giver).not.toBe(pair.receiver);
+      expect(typeof pair.theme).toBe('string');
+    }
   });
 });

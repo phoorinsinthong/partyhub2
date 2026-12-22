@@ -18,6 +18,9 @@ import {
   Spade,
   Crown,
   Club,
+  Disc3,
+  Flag,
+  Gift,
   Gamepad2,
   type LucideIcon,
 } from 'lucide-react';
@@ -57,6 +60,9 @@ const GAME_ICON_MAP: Record<string, GameIconMeta> = {
   poker: { Icon: Spade, colorClass: 'text-kingdom-cream', bgClass: 'bg-kingdom-royal/45 border-kingdom-gold/35' },
   slaves: { Icon: Crown, colorClass: 'text-kingdom-gold', bgClass: 'bg-kingdom-gold/15 border-kingdom-gold/40' },
   blackjack: { Icon: Club, colorClass: 'text-kingdom-lavender', bgClass: 'bg-kingdom-royal/40 border-kingdom-lavender/35' },
+  luckywheel: { Icon: Disc3, colorClass: 'text-kingdom-gold', bgClass: 'bg-kingdom-gold/15 border-kingdom-gold/40' },
+  duckrace: { Icon: Flag, colorClass: 'text-emerald-400', bgClass: 'bg-emerald-500/15 border-emerald-400/35' },
+  giftdraw: { Icon: Gift, colorClass: 'text-kingdom-pink', bgClass: 'bg-kingdom-pink/15 border-kingdom-pink/40' },
 };
 
 const DEFAULT_META: GameIconMeta = {

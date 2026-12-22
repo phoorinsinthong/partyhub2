@@ -19,4 +19,7 @@ export const GAME_COMPONENTS: Record<string, React.LazyExoticComponent<any>> = {
   slaves: lazy(() => import('../games/slaves')),
   poker: lazy(() => import('../games/poker')),
   pokdeng: lazy(() => import('../games/pokDeng')),
+  luckywheel: lazy(() => import('../games/luckyWheel')),
+  duckrace: lazy(() => import('../games/duckRace')),
+  giftdraw: lazy(() => import('../games/giftDraw')),
 };
