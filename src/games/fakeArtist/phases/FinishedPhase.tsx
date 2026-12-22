@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Maximize2, LogOut, Play, Square } from 'lucide-react';
 import { NeonCard, GiantButton } from '@/components/ui';
+import { drawPathsToCanvas } from '../fakeArtistLogic';
 
 export const FinishedPhase = ({
   voteResult, fakeArtist, secretWord, fakeGuess, players, colorMap, paths = [],
   isHost, handlePlayAgain, handleBackToLobby, requestLeave,
-  containerRef, canvasRef, canvasSize, setShowFullCanvas
+  containerRef, canvasSize, setShowFullCanvas
 }) => {
+  const replayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [replayStep, setReplayStep] = useState<number | null>(null);
   const isReplaying = replayStep !== null;
 
@@ -22,30 +24,12 @@ export const FinishedPhase = ({
     return () => window.clearTimeout(timer);
   }, [replayStep, paths.length]);
 
-  // Redraw canvas whenever replayStep changes so strokes animate one by one
+  // Redraw isolated replay canvas whenever replayStep, paths, or size changes
   useEffect(() => {
-    const canvas = canvasRef?.current;
-    if (!canvas || !canvasSize?.w) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
     const visiblePaths = replayStep === null ? paths : paths.slice(0, replayStep);
-    visiblePaths.forEach((path: any, idx: number) => {
-      if (!path?.points || path.points.length < 2) return;
-      const isCurrentStroke = replayStep !== null && idx === replayStep - 1;
-      ctx.strokeStyle = path.color || '#000';
-      ctx.lineWidth = isCurrentStroke ? 6 : 4;
-      ctx.beginPath();
-      ctx.moveTo(path.points[0].x * canvas.width, path.points[0].y * canvas.height);
-      for (let i = 1; i < path.points.length; i++) {
-        ctx.lineTo(path.points[i].x * canvas.width, path.points[i].y * canvas.height);
-      }
-      ctx.stroke();
-    });
-  }, [replayStep, paths, canvasRef, canvasSize]);
+    const highlightIdx = replayStep !== null ? replayStep - 1 : null;
+    drawPathsToCanvas(replayCanvasRef.current, visiblePaths, highlightIdx);
+  }, [replayStep, paths, canvasSize]);
 
   const activePath = replayStep !== null && replayStep > 0 ? paths[replayStep - 1] : null;
   const activeDrawer = activePath
@@ -90,7 +74,7 @@ export const FinishedPhase = ({
 
       <div ref={containerRef} className="relative w-full max-w-[280px] rounded-3xl overflow-hidden mb-3 border-2 border-slate-800 shadow-[0_0_30px_rgba(0,0,0,0.5)]">
         <canvas
-          ref={canvasRef}
+          ref={replayCanvasRef}
           width={canvasSize.w}
           height={canvasSize.h}
           className="w-full bg-white"

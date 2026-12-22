@@ -6,8 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { PlayingCard } from '@/components/ui';
 import { createDeck, shuffleDeck, calculateBlackjackScore, evaluateBlackjackHand, compareBlackjackHands } from '@/utils/cards';
 import { completeGameRound } from '@/store/gameOutcome';
-import { GiantButton, LeaveConfirmModal } from '@/components/ui';
-import { LogOut } from 'lucide-react';
+import { GiantButton } from '@/components/ui';
 import { WaitingPhase } from './WaitingPhase';
 import { BlackjackPlayerCard } from './BlackjackPlayerCard';
 import { BlackjackResultModal } from './BlackjackResultModal';
@@ -25,7 +24,7 @@ const Blackjack: React.FC = () => {
   const currentTurn = gameData.currentTurn || null;
   const advancingRef = useRef(false);
 
-  const { requestLeave, confirmLeave, cancelLeave, showConfirm } = useGameLeave(roomId, userNickname);
+  const { confirmLeave, cancelLeave, showConfirm } = useGameLeave(roomId, userNickname);
   const playerNames = Object.keys(roomData?.players || {});
 
   const startGame = async () => {
@@ -256,7 +255,6 @@ const Blackjack: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col py-2 animate-fade-in relative bg-slate-950 text-slate-200">
       {renderErrorToast()}
-      {showConfirm && <LeaveConfirmModal onConfirm={confirmLeave} onCancel={cancelLeave} />}
 
       {/* Dealer Area */}
       <div className="flex flex-col items-center gap-2 mb-6 mt-2">

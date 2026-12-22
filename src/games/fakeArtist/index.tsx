@@ -10,7 +10,7 @@ import { completeGameRound } from '@/store/gameOutcome';
 import { TimerDisplay } from '@/components/game-ui';
 import { LeaveConfirmModal, NeonCard, GiantButton } from '@/components/ui';
 import { WORD_CATEGORIES, ALL_WORDS, TURN_TIME_OPTIONS, ROUNDS_OPTIONS } from './fakeArtistData';
-import { shuffle, countSyllables, findCategoryLabel } from './fakeArtistLogic';
+import { shuffle, countSyllables, findCategoryLabel, drawPathsToCanvas } from './fakeArtistLogic';
 import { WaitingPhase, RevealPhase, DrawingPhase, VotingPhase, FakeGuessPhase, FinishedPhase } from './phases';
 
 
@@ -153,47 +153,14 @@ const FakeArtist: React.FC = () => {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || canvasSize.w === 0) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    const allPaths = [...paths, ...localPaths];
-    allPaths.forEach((path) => {
-      if (!path.points || path.points.length < 2) return;
-      ctx.strokeStyle = path.color || '#000';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(path.points[0].x * canvas.width, path.points[0].y * canvas.height);
-      for (let i = 1; i < path.points.length; i++) {
-        ctx.lineTo(path.points[i].x * canvas.width, path.points[i].y * canvas.height);
-      }
-      ctx.stroke();
-    });
+    if (!canvas || canvasSize.w === 0 || phase === 'finished') return;
+    drawPathsToCanvas(canvas, [...paths, ...localPaths]);
   }, [paths, localPaths, canvasSize, phase, showFullCanvas]);
 
   useEffect(() => {
     const canvas = fullCanvasRef.current;
     if (!canvas || !showFullCanvas || canvasSize.w === 0) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    paths.forEach((path) => {
-      if (!path.points || path.points.length < 2) return;
-      ctx.strokeStyle = path.color || '#000';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(path.points[0].x * canvas.width, path.points[0].y * canvas.height);
-      for (let i = 1; i < path.points.length; i++) {
-        ctx.lineTo(path.points[i].x * canvas.width, path.points[i].y * canvas.height);
-      }
-      ctx.stroke();
-    });
+    drawPathsToCanvas(canvas, paths);
   }, [paths, canvasSize, showFullCanvas]);
 
   useEffect(() => {

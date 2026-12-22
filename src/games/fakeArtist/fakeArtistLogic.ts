@@ -62,3 +62,38 @@ export const getRandomWord = (category: string, usedWords: string[] = []): strin
   
   return pool[Math.floor(Math.random() * pool.length)];
 };
+
+export interface StrokePath {
+  color?: string;
+  points?: Array<{ x: number; y: number }>;
+}
+
+/**
+ * Renders normalized [0..1] stroke paths onto a canvas element.
+ * Optionally highlights one stroke index (e.g., during stroke-by-stroke replay).
+ */
+export function drawPathsToCanvas(
+  canvas: HTMLCanvasElement | null,
+  paths: StrokePath[],
+  highlightIndex: number | null = null
+): void {
+  if (!canvas || canvas.width === 0 || canvas.height === 0) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  paths.forEach((path, idx) => {
+    if (!path?.points || path.points.length < 2) return;
+    ctx.strokeStyle = path.color || '#000';
+    ctx.lineWidth = highlightIndex !== null && idx === highlightIndex ? 6 : 4;
+    ctx.beginPath();
+    ctx.moveTo(path.points[0].x * canvas.width, path.points[0].y * canvas.height);
+    for (let i = 1; i < path.points.length; i++) {
+      ctx.lineTo(path.points[i].x * canvas.width, path.points[i].y * canvas.height);
+    }
+    ctx.stroke();
+  });
+}

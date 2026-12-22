@@ -37,6 +37,12 @@ export const WerewolfDigitalMode: React.FC = () => {
     return () => { clearTimeout(t); clearInterval(id); };
   }, [wwData.timerEnd]);
 
+  // Stop Thai TTS narration whenever leaving night phase or unmounting
+  useEffect(() => {
+    if (phase !== 'night') stopSpeaking();
+    return () => stopSpeaking();
+  }, [phase]);
+
   // The hunter was killed and gets to drag someone along (previously never surfaced).
   const hunterPendingName = typeof wwData.hunterPending === 'string'
     && wwData.players?.[wwData.hunterPending]?.role === 'hunter'

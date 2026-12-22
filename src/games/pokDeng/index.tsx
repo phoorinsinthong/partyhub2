@@ -4,7 +4,7 @@ import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
 import { completeGameRound } from '@/store/gameOutcome';
 import { createDeck, shuffleDeck, calculatePokDeng, comparePokDengHands } from '@/utils/cards';
-import { LeaveConfirmModal, GiantButton } from '@/components/ui';
+import { GiantButton } from '@/components/ui';
 import { WaitingPhase } from './WaitingPhase';
 import { PokDengPlayerCard } from './PokDengPlayerCard';
 
@@ -13,7 +13,7 @@ const BET_PRESETS = [50, 100, 200];
 const PokDeng: React.FC = () => {
   const { roomId, roomData, userNickname, isHost } = useGame();
   const { safeUpdate, errorMsg } = useGameUpdate(roomId);
-  const { confirmLeave, cancelLeave, showConfirm, requestLeave } = useGameLeave(roomId, userNickname || '');
+  const { confirmLeave, cancelLeave, showConfirm } = useGameLeave(roomId, userNickname || '');
 
   const [showSettings, setShowSettings] = useState(false);
   const [localSettings, setLocalSettings] = useState({ startingChips: 1000, betAmount: 50 });
@@ -229,7 +229,6 @@ const PokDeng: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col py-2 animate-fade-in relative h-full bg-slate-950 text-slate-200">
       {renderErrorToast()}
-      {showConfirm && <LeaveConfirmModal onConfirm={confirmLeave} onCancel={cancelLeave} />}
 
       {/* Players List */}
       <div className="flex-1 overflow-y-auto space-y-4 pb-32 hide-scrollbar px-2">

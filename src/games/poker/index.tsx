@@ -5,7 +5,6 @@ import { createDeck, shuffleDeck } from '@/utils/cards';
 import { roomStore } from '@/store';
 import { completeGameRound } from '@/store/gameOutcome';
 import { evaluatePokerHand, calculateSidePots } from './pokerEvaluator';
-import { LeaveConfirmModal } from '@/components/ui';
 import { NeonCard } from '@/components/ui';
 import { SwipeableHand } from '@/components/ui/SwipeableHand';
 import { WaitingPhase } from './WaitingPhase';
@@ -19,7 +18,7 @@ const BIG_BLIND = 20;
 const Poker: React.FC = () => {
   const { roomId, roomData, userNickname, isHost } = useGame();
   const { safeUpdate, errorMsg } = useGameUpdate(roomId);
-  const { requestLeave, confirmLeave, cancelLeave, showConfirm } = useGameLeave(roomId, userNickname);
+  const { confirmLeave, cancelLeave, showConfirm } = useGameLeave(roomId, userNickname);
 
   const [raiseAmount, setRaiseAmount] = useState(10);
   const [localSettings] = useState({ startingChips: 1000 });
@@ -398,7 +397,6 @@ const Poker: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col py-2 animate-fade-in relative h-full bg-slate-950 text-slate-200">
       {renderErrorToast()}
-      {showConfirm && <LeaveConfirmModal onConfirm={confirmLeave} onCancel={cancelLeave} />}
 
       {/* Community Cards Area */}
       <NeonCard

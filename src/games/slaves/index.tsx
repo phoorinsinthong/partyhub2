@@ -1,10 +1,10 @@
 import React, { useState, useRef } from 'react';
-import { useGameLeave, useGameUpdate } from '@/hooks';
+import { useGameUpdate } from '@/hooks';
 import { useGame } from '@/contexts/GameContext';
 import { roomStore } from '@/store';
 import { completeGameRound } from '@/store/gameOutcome';
 import { useTranslation } from 'react-i18next';
-import { PlayingCard, LeaveConfirmModal, NeonCard, GiantButton, PlayerAvatar } from '@/components/ui';
+import { PlayingCard, NeonCard, GiantButton, PlayerAvatar } from '@/components/ui';
 import { createDeck, shuffleDeck, sortCardsSlaves, analyzePlay, validatePlay } from '@/utils/cards';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LogOut, RotateCcw } from 'lucide-react';
@@ -18,8 +18,6 @@ const Slaves: React.FC = () => {
   // Classic Thai Slaves rules (ADR-0002): Triple cuts Single, Quad cuts Pair, no straights.
   const [localSettings] = useState({ enableBomb: true, allowStraight: false });
   const advancingRef = useRef(false);
-
-  const { requestLeave, confirmLeave, cancelLeave, showConfirm } = useGameLeave(roomId, userNickname || '');
 
   const renderErrorToast = () => {
     if (!errorMsg) return null;
@@ -275,7 +273,6 @@ const Slaves: React.FC = () => {
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-6 py-8 animate-fade-in relative z-10 px-4">
         {renderErrorToast()}
-        {showConfirm && <LeaveConfirmModal onConfirm={confirmLeave} onCancel={cancelLeave} />}
         
         <NeonCard color="amber" className="p-8 flex flex-col items-center text-center max-w-sm w-full mx-auto">
           <div className="text-6xl animate-pulse mb-6 drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]">👑</div>
@@ -299,7 +296,6 @@ const Slaves: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col py-2 animate-fade-in relative h-full z-10">
       {renderErrorToast()}
-      {showConfirm && <LeaveConfirmModal onConfirm={confirmLeave} onCancel={cancelLeave} />}
 
       <div className="px-3 pb-2 flex items-center justify-center">
         <span className="text-[11px] font-black text-amber-400 uppercase tracking-widest bg-amber-500/10 border border-amber-500/25 px-3 py-0.5 rounded-full">
