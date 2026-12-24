@@ -112,7 +112,7 @@ function SessionSeeder({
   return <>{children}</>;
 }
 
-describe('All 21 Games — Live Render & Multiplayer Integration Suite', () => {
+describe('All 22 Games — Live Render & Multiplayer Integration Suite', () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -574,5 +574,29 @@ describe('All 21 Games — Live Render & Multiplayer Integration Suite', () => {
       expect(pair.giver).not.toBe(pair.receiver);
       expect(typeof pair.theme).toBe('string');
     }
+  });
+
+  it('PartyDraw: renders festive stage + QR button, draws synced spotlight winner, and records history', async () => {
+    const adapter = await mountGame('partydraw', 'Host', {});
+    await waitFor(() => container.textContent?.includes('จับสลากทั้งงาน') ?? false, 2000);
+
+    // Room mode exposes Big-Screen QR button
+    expect(findButton('QR ขึ้นจอ')).toBeDefined();
+
+    const drawBtn = findButton('สุ่มผู้โชคดี');
+    expect(drawBtn).toBeDefined();
+    await act(async () => {
+      drawBtn!.click();
+    });
+
+    await waitFor(
+      async () => Boolean((await adapter.get<any>('rooms/TEST/gameData')).value?.latestDraw?.winner),
+      2000
+    );
+    const gd = (await adapter.get<any>('rooms/TEST/gameData')).value;
+    expect(['Host', 'Alice', 'Bob', 'Charlie']).toContain(gd.latestDraw.winner);
+    expect(gd.latestDraw.spotlightPath.at(-1)).toBe(gd.latestDraw.winner);
+    expect(gd.history).toHaveLength(1);
+    expect(gd.history[0].winner).toBe(gd.latestDraw.winner);
   });
 });

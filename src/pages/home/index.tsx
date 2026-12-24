@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { QrCode, X, Sparkles, Crown, Users, Zap, ShieldCheck, Disc3, Gift, Flag } from 'lucide-react';
+import { QrCode, X, Sparkles, Crown, Users, Zap, ShieldCheck, Disc3, Gift, Flag, PartyPopper } from 'lucide-react';
 import { roomStore } from '@/store';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
@@ -305,7 +305,18 @@ const Home: React.FC = () => {
                 เล่นคนเดียวได้
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  vibrateLight();
+                  navigate('/randomizer/partydraw');
+                }}
+                className="min-h-[44px] py-2.5 px-2 rounded-xl bg-kingdom-deep/75 border border-amber-400/40 hover:border-amber-300 hover:bg-kingdom-royal/50 text-kingdom-cream text-xs font-bold flex flex-col items-center justify-center gap-1 transition-all active:scale-95"
+              >
+                <PartyPopper size={18} className="text-amber-300" />
+                <span className="leading-tight text-center">จับสลากทั้งงาน</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {

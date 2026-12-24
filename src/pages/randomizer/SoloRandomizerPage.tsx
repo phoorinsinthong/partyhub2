@@ -1,14 +1,16 @@
 import React, { Suspense, lazy } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Disc3, Flag, Gift } from 'lucide-react';
+import { ArrowLeft, Disc3, Flag, Gift, PartyPopper } from 'lucide-react';
 import { SoundToggle } from '@/components/ui';
 import { stopSpeaking } from '@/games/randomizer/randomizerAudio';
 
+const PartyDraw = lazy(() => import('@/games/partyDraw'));
 const LuckyWheel = lazy(() => import('@/games/luckyWheel'));
 const DuckRace = lazy(() => import('@/games/duckRace'));
 const GiftDraw = lazy(() => import('@/games/giftDraw'));
 
 const RANDOMIZER_TABS = [
+  { id: 'partydraw', label: 'จับสลากทั้งงาน', Icon: PartyPopper },
   { id: 'luckywheel', label: 'วงล้อวัดดวง', Icon: Disc3 },
   { id: 'duckrace', label: 'แข่งเป็ดวัดดวง', Icon: Flag },
   { id: 'giftdraw', label: 'จับฉลากของขวัญ', Icon: Gift },
@@ -21,7 +23,9 @@ const SoloRandomizerPage: React.FC = () => {
   const navigate = useNavigate();
 
   const activeId: RandomizerId =
-    gameId === 'duckrace' || gameId === 'giftdraw' ? gameId : 'luckywheel';
+    gameId === 'partydraw' || gameId === 'duckrace' || gameId === 'giftdraw'
+      ? gameId
+      : 'luckywheel';
 
   const handleBackHome = () => {
     stopSpeaking();
@@ -61,7 +65,7 @@ const SoloRandomizerPage: React.FC = () => {
       {/* Game Switcher Tabs */}
       <nav
         aria-label="เลือกเกมสุ่ม"
-        className="grid grid-cols-3 gap-2 mb-4"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4"
       >
         {RANDOMIZER_TABS.map(({ id, label, Icon }) => {
           const active = activeId === id;
@@ -93,6 +97,7 @@ const SoloRandomizerPage: React.FC = () => {
             </div>
           }
         >
+          {activeId === 'partydraw' && <PartyDraw soloMode />}
           {activeId === 'luckywheel' && <LuckyWheel soloMode />}
           {activeId === 'duckrace' && <DuckRace soloMode />}
           {activeId === 'giftdraw' && <GiftDraw soloMode />}

@@ -20,6 +20,41 @@ export const WHEEL_COLORS = [
 
 export const RACER_AVATARS = ['🦆', '🐎', '🐢', '🐸', '🦄', '🐧', '🦖', '🐙', '🦊', '🐼', '🐝', '🦀'];
 
+export const PARTY_CHARACTERS = ['🎅', '🧝', '🦌', '⛄', '🧸', '🦊', '🐱', '🐰', '🐼', '🐧', '🦄', '🐸', '🦁', '🐨', '🐯', '🐙'];
+
+export interface PartyDrawWinner {
+  id: number;
+  winner: string;
+  prize: string;
+  chaosCard?: GiftChaosCard | null;
+  spotlightPath: string[];
+  drawnAt: number;
+}
+
+/**
+ * Generates a deterministic spotlight sweep path ending on the chosen winner
+ * so every screen in the room watches the exact same suspenseful jump sequence.
+ */
+export function buildSpotlightPath(
+  pool: string[],
+  winner: string,
+  steps = 18,
+  rng: () => number = Math.random
+): string[] {
+  if (pool.length === 0) return [];
+  if (pool.length === 1) return [winner];
+  const path: string[] = [];
+  let prev = '';
+  for (let i = 0; i < steps - 1; i++) {
+    const candidates = pool.filter((n) => n !== prev);
+    const pick = candidates[Math.floor(rng() * candidates.length)] ?? pool[0];
+    path.push(pick);
+    prev = pick;
+  }
+  path.push(winner);
+  return path;
+}
+
 export const PARTY_DARES: string[] = [
   'เลี้ยงน้ำหรือขนมเพื่อน 1 คนในวง!',
   'ลุกขึ้นเต้นท่าปั่นๆ 10 วินาที ห้ามเขิน!',

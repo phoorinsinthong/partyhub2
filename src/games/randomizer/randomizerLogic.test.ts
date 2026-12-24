@@ -4,6 +4,7 @@ import {
   pickRandomItem,
   createDerangement,
   generateRaceSimulation,
+  buildSpotlightPath,
 } from './randomizerLogic';
 
 describe('randomizerLogic — Pure Domain Rules', () => {
@@ -66,5 +67,18 @@ describe('randomizerLogic — Pure Domain Rules', () => {
     const simLast = generateRaceSimulation(names, 'last', fakeRng);
     expect(simLast.finishOrder).toHaveLength(4);
     expect(simLast.winner).toBe(simLast.finishOrder[simLast.finishOrder.length - 1]);
+  });
+
+  it('buildSpotlightPath always ends on the winner and handles 0/1/many participants', () => {
+    expect(buildSpotlightPath([], 'A')).toEqual([]);
+    expect(buildSpotlightPath(['A'], 'A')).toEqual(['A']);
+
+    const pool = ['บีม', 'พลอย', 'ต้น', 'ฟ้า'];
+    const path = buildSpotlightPath(pool, 'ต้น', 14, () => 0.3);
+    expect(path).toHaveLength(14);
+    expect(path[path.length - 1]).toBe('ต้น');
+    for (let i = 1; i < path.length - 1; i++) {
+      expect(path[i]).not.toBe(path[i - 1]);
+    }
   });
 });

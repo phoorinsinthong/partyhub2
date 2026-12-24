@@ -22,4 +22,5 @@ export const GAME_COMPONENTS: Record<string, React.LazyExoticComponent<any>> = {
   luckywheel: lazy(() => import('../games/luckyWheel')),
   duckrace: lazy(() => import('../games/duckRace')),
   giftdraw: lazy(() => import('../games/giftDraw')),
+  partydraw: lazy(() => import('../games/partyDraw')),
 };

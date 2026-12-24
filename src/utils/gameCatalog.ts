@@ -59,6 +59,7 @@ export const GAME_CATEGORIES: GameCategory[] = [
   {
     label: 'จับฉลาก & เกมสุ่ม',
     games: [
+      { id: 'partydraw', name: 'จับสลากทั้งงาน', shortName: 'จับสลากงาน', icon: '🎄', minPlayers: 1 },
       { id: 'luckywheel', name: 'วงล้อวัดดวง', icon: '🎡', minPlayers: 1 },
       { id: 'duckrace', name: 'แข่งเป็ดวัดดวง', icon: '🦆', minPlayers: 1 },
       { id: 'giftdraw', name: 'จับฉลากของขวัญ', icon: '🎁', minPlayers: 1 },
