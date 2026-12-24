@@ -276,7 +276,7 @@ export function generateRaceSimulation(
       .sort((a, b) => pos[b] - pos[a]);
     finished.push(...newlyFinished);
 
-    frames.push({ positions: { ...pos }, eventText });
+    frames.push(eventText ? { positions: { ...pos }, eventText } : { positions: { ...pos } });
   }
 
   // Anyone still under 100 at step limit finishes in current position order

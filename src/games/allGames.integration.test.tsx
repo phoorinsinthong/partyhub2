@@ -598,5 +598,14 @@ describe('All 22 Games — Live Render & Multiplayer Integration Suite', () => {
     expect(gd.latestDraw.spotlightPath.at(-1)).toBe(gd.latestDraw.winner);
     expect(gd.history).toHaveLength(1);
     expect(gd.history[0].winner).toBe(gd.latestDraw.winner);
+    // Regression: Firebase RTDB strictly rejects any `undefined` property values (e.g. cardTitle in normal mode)
+    const hasUndefined = (val: unknown): boolean => {
+      if (val === undefined) return true;
+      if (val && typeof val === 'object') {
+        return Object.values(val as Record<string, unknown>).some(hasUndefined);
+      }
+      return false;
+    };
+    expect(hasUndefined(gd)).toBe(false);
   });
 });

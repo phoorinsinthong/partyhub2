@@ -152,7 +152,10 @@ const GiftDraw: React.FC<{ soloMode?: boolean }> = ({ soloMode = false }) => {
     const nextDraw: QueueDrawResult = { id: Date.now(), winner, chaosCard };
     patchState({
       latestDraw: nextDraw,
-      drawnList: [...drawnList, { name: winner, cardTitle: chaosCard?.title }],
+      drawnList: [
+        ...drawnList,
+        { name: winner, ...(chaosCard ? { cardTitle: chaosCard.title } : {}) },
+      ],
       dare: null,
     });
   };

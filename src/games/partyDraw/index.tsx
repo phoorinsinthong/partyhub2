@@ -221,7 +221,7 @@ const PartyDraw: React.FC<PartyDrawProps> = ({ soloMode = false }) => {
     patchState({
       latestDraw: nextDraw,
       history: [
-        { winner, prize: nextDraw.prize, cardTitle: chaosCard?.title },
+        { winner, prize: nextDraw.prize, ...(chaosCard ? { cardTitle: chaosCard.title } : {}) },
         ...history,
       ].slice(0, 50),
       dare: null,
